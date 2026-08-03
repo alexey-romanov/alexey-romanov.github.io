@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CoreSnake</title>
+<style>
+  :root {
+    --page-bg: #eae4d6;
+    --page-bg-2: #ded4bf;
+    --page-ink: #2f2a22;
+    --page-ink-dim: #6b6252;
+    --bezel: #d3c8b4;
+    --bezel-hi: #e4dbc9;
+    --bezel-edge: #a89b83;
+    --bezel-shadow: rgba(47, 42, 34, 0.28);
+    --screen-bg: #c7d49f;
+    --screen-bg-2: #b9c88c;
+    --screen-grid: rgba(47, 42, 34, 0.09);
+    --pixel-dark: #34432a;
+    --pixel-mid: #55693f;
+    --pixel-dim: rgba(52, 67, 42, 0.35);
+    --coin: #c98a1f;
+    --coin-dark: #8a5c12;
+    --accent: #c0503a;
+    --accent-hi: #d97256;
+    --focus: #2f6f9e;
+    --btn: #cabb9f;
+    --btn-edge: #93866c;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page-bg: #17140f;
+      --page-bg-2: #0f0d09;
+      --page-ink: #ece4d2;
+      --page-ink-dim: #a89c85;
+      --bezel: #2a2419;
+      --bezel-hi: #3a3222;
+      --bezel-edge: #131109;
+      --bezel-shadow: rgba(0, 0, 0, 0.65);
+      --screen-bg: #93aa5d;
+      --screen-bg-2: #84994f;
+      --screen-grid: rgba(23, 27, 12, 0.14);
+      --pixel-dark: #212c15;
+      --pixel-mid: #384a22;
+      --pixel-dim: rgba(33, 44, 21, 0.4);
+      --coin: #e0a53a;
+      --coin-dark: #a06e1e;
+      --accent: #e2705a;
+      --accent-hi: #f28e6f;
+      --focus: #6fb3e8;
+      --btn: #241f16;
+      --btn-edge: #0e0c07;
+    }
+  }
+  :root[data-theme="dark"] {
+    --page-bg: #17140f;
+    --page-bg-2: #0f0d09;
+    --page-ink: #ece4d2;
+    --page-ink-dim: #a89c85;
+    --bezel: #2a2419;
+    --bezel-hi: #3a3222;
+    --bezel-edge: #131109;
+    --bezel-shadow: rgba(0, 0, 0, 0.65);
+    --screen-bg: #93aa5d;
+    --screen-bg-2: #84994f;
+    --screen-grid: rgba(23, 27, 12, 0.14);
+    --pixel-dark: #212c15;
+    --pixel-mid: #384a22;
+    --pixel-dim: rgba(33, 44, 21, 0.4);
+    --coin: #e0a53a;
+    --coin-dark: #a06e1e;
+    --accent: #e2705a;
+    --accent-hi: #f28e6f;
+    --focus: #6fb3e8;
+    --btn: #241f16;
+    --btn-edge: #0e0c07;
+  }
+  :root[data-theme="light"] {
+    --page-bg: #eae4d6;
+    --page-bg-2: #ded4bf;
+    --page-ink: #2f2a22;
+    --page-ink-dim: #6b6252;
+    --bezel: #d3c8b4;
+    --bezel-hi: #e4dbc9;
+    --bezel-edge: #a89b83;
+    --bezel-shadow: rgba(47, 42, 34, 0.28);
+    --screen-bg: #c7d49f;
+    --screen-bg-2: #b9c88c;
+    --screen-grid: rgba(47, 42, 34, 0.09);
+    --pixel-dark: #34432a;
+    --pixel-mid: #55693f;
+    --pixel-dim: rgba(52, 67, 42, 0.35);
+    --coin: #c98a1f;
+    --coin-dark: #8a5c12;
+    --accent: #c0503a;
+    --accent-hi: #d97256;
+    --focus: #2f6f9e;
+    --btn: #cabb9f;
+    --btn-edge: #93866c;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    min-height: 100vh;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 16px;
+    background:
+      radial-gradient(circle at 50% -10%, var(--page-bg-2), var(--page-bg) 60%);
+    color: var(--page-ink);
+    font-family: -apple-system, "SF Pro Rounded", "Segoe UI", system-ui, sans-serif;
+  }
+
+  .rig {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    width: 100%;
+    max-width: 380px;
+  }
+
+  .nameplate {
+    text-align: center;
+  }
+  .nameplate .brand {
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    color: var(--page-ink-dim);
+    text-wrap: balance;
+  }
+  .nameplate h1 {
+    margin: 4px 0 0;
+    font-size: clamp(26px, 6vw, 34px);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+
+  .console {
+    width: 100%;
+    background: linear-gradient(155deg, var(--bezel-hi), var(--bezel) 55%, var(--bezel-edge));
+    border-radius: 34px;
+    padding: 22px 20px 26px;
+    box-shadow:
+      0 22px 40px -18px var(--bezel-shadow),
+      inset 0 2px 0 rgba(255, 255, 255, 0.25),
+      inset 0 -6px 14px rgba(0, 0, 0, 0.12);
+    position: relative;
+  }
+
+  .grille {
+    position: absolute;
+    top: 14px;
+    right: 22px;
+    display: grid;
+    grid-template-columns: repeat(3, 5px);
+    gap: 5px;
+  }
+  .grille span {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--bezel-edge);
+    opacity: 0.6;
+  }
+
+  .screen-frame {
+    background: var(--bezel-edge);
+    border-radius: 18px;
+    padding: 14px;
+    box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.35);
+  }
+
+  .hud {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-family: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+    color: var(--pixel-dark);
+    margin-bottom: 8px;
+    padding: 0 2px;
+  }
+  .hud .label {
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    opacity: 0.75;
+  }
+  .hud .value {
+    font-size: 15px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .screen {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    border-radius: 8px;
+    overflow: hidden;
+    background:
+      linear-gradient(155deg, var(--screen-bg), var(--screen-bg-2));
+    box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.28);
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8%;
+    text-align: center;
+    background: color-mix(in srgb, var(--screen-bg) 88%, black 4%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s ease;
+  }
+  .overlay.show {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .overlay-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    font-family: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+    color: var(--pixel-dark);
+  }
+  .overlay .eyebrow {
+    font-size: 11px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    opacity: 0.8;
+  }
+  .overlay h2 {
+    margin: 0;
+    font-family: -apple-system, "SF Pro Rounded", "Segoe UI", system-ui, sans-serif;
+    font-size: clamp(22px, 7vw, 30px);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  .win-title {
+    animation: zoom-pop 1.3s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+  }
+  @keyframes zoom-pop {
+    0% { transform: scale(0.85); }
+    50% { transform: scale(1.18); }
+    100% { transform: scale(0.85); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .win-title { animation: none; }
+  }
+  .overlay p.tagline {
+    margin: 0;
+    font-size: 14px;
+    max-width: 22ch;
+  }
+
+  .prize-link {
+    margin-top: 4px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 22px;
+    border-radius: 999px;
+    background: linear-gradient(155deg, var(--accent-hi), var(--accent));
+    color: #fff8f2;
+    font-family: -apple-system, "SF Pro Rounded", "Segoe UI", system-ui, sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    text-decoration: none;
+    box-shadow: 0 10px 22px -8px color-mix(in srgb, var(--accent) 70%, black 10%);
+    animation: pulse 1.8s ease-in-out infinite;
+  }
+  .prize-link:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+  }
+  .prize-link:hover { filter: brightness(1.05); }
+
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); box-shadow: 0 10px 22px -8px color-mix(in srgb, var(--accent) 70%, black 10%); }
+    50% { transform: scale(1.045); box-shadow: 0 14px 30px -8px color-mix(in srgb, var(--accent) 85%, black 5%); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .prize-link { animation: none; }
+    .overlay { transition: none; }
+  }
+
+  .status-line {
+    margin-top: 10px;
+    text-align: center;
+    font-family: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+    font-size: 12px;
+    color: var(--page-ink-dim);
+    min-height: 16px;
+  }
+
+  .controls {
+    margin-top: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+  }
+
+  .dpad {
+    display: grid;
+    grid-template-columns: repeat(3, 34px);
+    grid-template-rows: repeat(3, 34px);
+    gap: 3px;
+  }
+  .dpad button {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .dpad button.up { grid-column: 2; grid-row: 1; }
+  .dpad button.down { grid-column: 2; grid-row: 3; }
+  .dpad button.left { grid-column: 1; grid-row: 2; }
+  .dpad button.right { grid-column: 3; grid-row: 2; }
+
+  .pad-btn, .start-btn {
+    border: none;
+    background: linear-gradient(155deg, color-mix(in srgb, var(--btn) 130%, white 10%), var(--btn));
+    border-bottom: 3px solid var(--btn-edge);
+    border-radius: 8px;
+    color: var(--page-ink);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    padding: 0;
+  }
+  .pad-btn:active, .start-btn:active {
+    border-bottom-width: 1px;
+    transform: translateY(2px);
+  }
+  .pad-btn:focus-visible, .start-btn:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  .start-btn {
+    padding: 10px 20px;
+    font-family: -apple-system, "SF Pro Rounded", "Segoe UI", system-ui, sans-serif;
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    border-radius: 999px;
+  }
+
+  .hint {
+    text-align: center;
+    font-size: 12px;
+    color: var(--page-ink-dim);
+    max-width: 32ch;
+  }
+</style>
+</head>
+<body>
+
+<div class="rig">
+  <div class="nameplate">
+    <div class="brand">Handheld / Model Sonnet 5</div>
+    <h1>Gather 3 blocks and win the prize!</h1>
+  </div>
+
+  <div class="console">
+    <div class="grille"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    <div class="screen-frame">
+      <div class="hud">
+        <span><span class="label">Coins </span><span class="value" id="coinValue">0 / 3</span></span>
+        <span><span class="label">Best </span><span class="value" id="bestValue">0</span></span>
+      </div>
+      <div class="screen">
+        <canvas id="board" width="320" height="320"></canvas>
+        <div class="overlay" id="winOverlay">
+          <div class="overlay-inner">
+            <span class="eyebrow">Cartridge Cleared</span>
+            <h2 class="win-title">You Won</h2>
+            <p class="tagline">Three coins collected. Your prize is waiting.</p>
+            <a class="prize-link" id="prizeLink" href="https://coreinfra.ru/" target="_blank" rel="noopener noreferrer">
+              Open coreinfra.ru →
+            </a>
+            <button class="start-btn" id="playAgainBtn" type="button">Play again</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="dpad">
+        <button class="pad-btn up" data-dir="up" aria-label="Move up" type="button">▲</button>
+        <button class="pad-btn left" data-dir="left" aria-label="Move left" type="button">◀</button>
+        <button class="pad-btn right" data-dir="right" aria-label="Move right" type="button">▶</button>
+        <button class="pad-btn down" data-dir="down" aria-label="Move down" type="button">▼</button>
+      </div>
+      <button class="start-btn" id="startBtn" type="button">Start</button>
+    </div>
+  </div>
+
+  <p class="status-line" id="statusLine">Press Start, then steer with the arrow keys, WASD, or the D-pad.</p>
+  <p class="hint">Gather three coins to unlock the prize link.</p>
+</div>
+
+<script>
+(() => {
+  const GRID = 16;
+  const canvas = document.getElementById('board');
+  const ctx = canvas.getContext('2d');
+  const cell = canvas.width / GRID;
+
+  const coinValueEl = document.getElementById('coinValue');
+  const bestValueEl = document.getElementById('bestValue');
+  const statusLine = document.getElementById('statusLine');
+  const winOverlay = document.getElementById('winOverlay');
+  const startBtn = document.getElementById('startBtn');
+  const playAgainBtn = document.getElementById('playAgainBtn');
+  const prizeLink = document.getElementById('prizeLink');
+
+  const colors = {
+    grid: '#00000000',
+    dark: '',
+    mid: '',
+    coin: '',
+    coinDark: ''
+  };
+  function refreshColors() {
+    const s = getComputedStyle(document.documentElement);
+    colors.grid = s.getPropertyValue('--screen-grid').trim();
+    colors.dark = s.getPropertyValue('--pixel-dark').trim();
+    colors.mid = s.getPropertyValue('--pixel-mid').trim();
+    colors.coin = s.getPropertyValue('--coin').trim();
+    colors.coinDark = s.getPropertyValue('--coin-dark').trim();
+  }
+
+  const WIN_COINS = 3;
+  const TICK_MS = 130;
+
+  let snake, dir, nextDir, coin, coinsCollected, best, timer, running, won;
+
+  best = Number(localStorage.getItem('coinHuntBest') || 0);
+  bestValueEl.textContent = best;
+
+  function resetState() {
+    snake = [
+      { x: 7, y: 8 },
+      { x: 6, y: 8 },
+      { x: 5, y: 8 }
+    ];
+    dir = { x: 1, y: 0 };
+    nextDir = dir;
+    coinsCollected = 0;
+    won = false;
+    coin = placeCoin();
+    coinValueEl.textContent = `0 / ${WIN_COINS}`;
+    winOverlay.classList.remove('show');
+  }
+
+  function placeCoin() {
+    let pos;
+    do {
+      pos = { x: Math.floor(Math.random() * GRID), y: Math.floor(Math.random() * GRID) };
+    } while (snake.some(s => s.x === pos.x && s.y === pos.y));
+    return pos;
+  }
+
+  function draw() {
+    refreshColors();
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    ctx.strokeStyle = colors.grid;
+    ctx.lineWidth = 1;
+    for (let i = 1; i < GRID; i++) {
+      ctx.beginPath();
+      ctx.moveTo(i * cell, 0);
+      ctx.lineTo(i * cell, canvas.height);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, i * cell);
+      ctx.lineTo(canvas.width, i * cell);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = colors.coinDark;
+    ctx.beginPath();
+    ctx.arc(coin.x * cell + cell / 2, coin.y * cell + cell / 2 + 1, cell * 0.32, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = colors.coin;
+    ctx.beginPath();
+    ctx.arc(coin.x * cell + cell / 2, coin.y * cell + cell / 2, cell * 0.32, 0, Math.PI * 2);
+    ctx.fill();
+
+    snake.forEach((seg, i) => {
+      ctx.fillStyle = i === 0 ? colors.dark : colors.mid;
+      const pad = i === 0 ? 1 : 2;
+      ctx.fillRect(seg.x * cell + pad, seg.y * cell + pad, cell - pad * 2, cell - pad * 2);
+    });
+  }
+
+  function tick() {
+    dir = nextDir;
+    const head = {
+      x: (snake[0].x + dir.x + GRID) % GRID,
+      y: (snake[0].y + dir.y + GRID) % GRID
+    };
+
+    if (snake.some(s => s.x === head.x && s.y === head.y)) {
+      gameOver();
+      return;
+    }
+
+    snake.unshift(head);
+
+    if (head.x === coin.x && head.y === coin.y) {
+      coinsCollected++;
+      coinValueEl.textContent = `${coinsCollected} / ${WIN_COINS}`;
+      if (coinsCollected >= WIN_COINS) {
+        snake.pop();
+        draw();
+        winGame();
+        return;
+      }
+      coin = placeCoin();
+    } else {
+      snake.pop();
+    }
+
+    draw();
+  }
+
+  function gameOver() {
+    stopLoop();
+    running = false;
+    if (coinsCollected > best) {
+      best = coinsCollected;
+      bestValueEl.textContent = best;
+      localStorage.setItem('coinHuntBest', String(best));
+    }
+    statusLine.textContent = `Game over — ${coinsCollected} coin${coinsCollected === 1 ? '' : 's'} collected. Press Start to retry.`;
+    startBtn.textContent = 'Start';
+  }
+
+  function winGame() {
+    stopLoop();
+    running = false;
+    won = true;
+    if (WIN_COINS > best) {
+      best = WIN_COINS;
+      bestValueEl.textContent = best;
+      localStorage.setItem('coinHuntBest', String(best));
+    }
+    statusLine.textContent = 'Prize unlocked.';
+    winOverlay.classList.add('show');
+    startBtn.textContent = 'Start';
+    prizeLink.focus();
+  }
+
+  function startLoop() {
+    stopLoop();
+    timer = setInterval(tick, TICK_MS);
+  }
+  function stopLoop() {
+    if (timer) clearInterval(timer);
+    timer = null;
+  }
+
+  function startGame() {
+    resetState();
+    running = true;
+    draw();
+    startLoop();
+    statusLine.textContent = 'Steer with arrow keys, WASD, or the D-pad.';
+    startBtn.textContent = 'Restart';
+  }
+
+  function setDirection(name) {
+    const map = {
+      up: { x: 0, y: -1 },
+      down: { x: 0, y: 1 },
+      left: { x: -1, y: 0 },
+      right: { x: 1, y: 0 }
+    };
+    const want = map[name];
+    if (!want || !running) return;
+    if (want.x === -dir.x && want.y === -dir.y) return;
+    nextDir = want;
+  }
+
+  const keyMap = {
+    ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+    w: 'up', s: 'down', a: 'left', d: 'right',
+    W: 'up', S: 'down', A: 'left', D: 'right'
+  };
+  window.addEventListener('keydown', (e) => {
+    const dirName = keyMap[e.key];
+    if (dirName) {
+      e.preventDefault();
+      setDirection(dirName);
+    }
+  });
+
+  document.querySelectorAll('.dpad button').forEach(btn => {
+    btn.addEventListener('click', () => setDirection(btn.dataset.dir));
+  });
+
+  startBtn.addEventListener('click', startGame);
+  playAgainBtn.addEventListener('click', startGame);
+
+  resetState();
+  draw();
+})();
+</script>
+</body>
+</html>
