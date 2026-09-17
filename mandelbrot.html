@@ -1,0 +1,762 @@
+<title>Mandelbrot Explorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500&display=swap">
+<meta charset="utf-8" />
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #060a10;
+    --panel: rgba(16, 22, 30, 0.74);
+    --panel-border: #1f2a34;
+    --text: #eef2f5;
+    --text-dim: #8695a3;
+    --accent: #6ee7d0;
+    --accent-soft: rgba(110, 231, 208, 0.16);
+    --warn: #e0b34d;
+    --font-display: 'JetBrains Mono', 'SFMono-Regular', Menlo, monospace;
+    --font-body: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  html, body {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+  }
+
+  * { box-sizing: border-box; }
+
+  button, input { font-family: inherit; }
+
+  canvas#gl {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+    cursor: grab;
+    background: var(--bg);
+  }
+
+  canvas#gl.panning { cursor: grabbing; }
+
+  .hud {
+    position: fixed;
+    top: calc(16px + env(safe-area-inset-top, 0px));
+    left: 16px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-family: var(--font-display);
+    font-size: 12px;
+    line-height: 1.7;
+    user-select: none;
+    max-width: calc(100vw - 32px);
+  }
+
+  .hud-row { display: flex; gap: 10px; white-space: nowrap; }
+  .hud-label { color: var(--text-dim); width: 3.5em; }
+  .hud-value { color: var(--text); font-variant-numeric: tabular-nums; text-shadow: 0 0 12px var(--accent-soft); }
+  .hud-warn {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--panel-border);
+    color: var(--warn);
+    font-size: 11px;
+    white-space: normal;
+  }
+
+  .top-right-bar {
+    position: fixed;
+    top: calc(16px + env(safe-area-inset-top, 0px));
+    right: 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .help-toggle {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    color: var(--text);
+    font-family: var(--font-display);
+    font-size: 15px;
+    cursor: pointer;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .help-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+  .logo3d {
+    flex: none;
+    width: 150px;
+    height: 42px;
+    perspective: 500px;
+  }
+  .logo3d a { display: block; width: 100%; height: 100%; }
+  .logo3d-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    animation: logo-spin 3.5s linear infinite;
+  }
+  .logo3d:hover .logo3d-inner,
+  .logo3d:focus-within .logo3d-inner {
+    animation-play-state: paused;
+  }
+  .logo3d-face {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #ffffff;
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 6px 10px;
+  }
+  .logo3d-face img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .logo3d-face.back { transform: rotateY(180deg); }
+
+  @keyframes logo-spin {
+    0% { transform: rotateY(0deg); filter: brightness(1); }
+    50% { transform: rotateY(180deg); filter: brightness(1.2); }
+    100% { transform: rotateY(360deg); filter: brightness(1); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .logo3d-inner { animation: none; }
+  }
+
+  .help-card {
+    position: fixed;
+    top: calc(88px + env(safe-area-inset-top, 0px));
+    left: 50%;
+    transform: translateX(-50%);
+    width: calc(100vw - 32px);
+    max-width: 360px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-radius: 14px;
+    padding: 18px 20px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+  }
+
+  .help-card h2 {
+    margin: 0 0 8px;
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--accent);
+  }
+
+  .help-card h2 a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .help-card h2 a:hover { color: var(--text); }
+
+  .help-card p {
+    margin: 0 0 6px;
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--text);
+  }
+
+  .help-card p:last-child { margin-bottom: 0; }
+
+  .help-keys { color: var(--text-dim) !important; font-size: 12px !important; }
+
+  kbd {
+    font-family: var(--font-display);
+    background: var(--accent-soft);
+    border: 1px solid var(--panel-border);
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-size: 11px;
+    color: var(--accent);
+  }
+
+  .help-close {
+    position: absolute;
+    top: 10px;
+    right: 12px;
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 4px;
+  }
+  .help-close:hover { color: var(--text); }
+
+  .fallback {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    text-align: center;
+    background: var(--bg);
+  }
+  .fallback p { max-width: 32em; color: var(--text-dim); font-size: 15px; line-height: 1.6; }
+
+  .controls {
+    position: fixed;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-radius: 16px;
+    padding: 12px 20px;
+    max-width: calc(100vw - 24px);
+    user-select: none;
+  }
+
+  .control-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .icon-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    border: 1px solid var(--panel-border);
+    background: transparent;
+    color: var(--text);
+    font-family: var(--font-display);
+    font-size: 16px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .text-btn {
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 8px;
+    border: 1px solid var(--panel-border);
+    background: transparent;
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 13px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .text-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .ctrl-label {
+    font-family: var(--font-display);
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    display: flex;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .ctrl-label span { color: var(--accent); font-variant-numeric: tabular-nums; }
+
+  input[type="range"] {
+    accent-color: var(--accent);
+    width: 130px;
+  }
+
+  .palette-group { gap: 6px; }
+
+  .swatch {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .swatch.active { border-color: var(--text); }
+  .swatch:focus-visible, .icon-btn:focus-visible, .text-btn:focus-visible, .help-toggle:focus-visible, .help-close:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+
+  @media (max-width: 480px) {
+    .controls { gap: 12px; padding: 10px 14px; }
+    input[type="range"] { width: 100px; }
+    .logo3d { width: 108px; height: 30px; }
+    .top-right-bar { gap: 8px; }
+  }
+</style>
+
+<canvas id="gl"></canvas>
+
+<div class="hud" id="hud">
+  <div class="hud-row"><span class="hud-label">Re</span><span class="hud-value" id="val-re">—</span></div>
+  <div class="hud-row"><span class="hud-label">Im</span><span class="hud-value" id="val-im">—</span></div>
+  <div class="hud-row"><span class="hud-label">Zoom</span><span class="hud-value" id="val-zoom">—</span></div>
+  <div class="hud-warn" id="precision-warn" hidden>⚠ float32 precision limit — detail may pixelate</div>
+</div>
+
+<div class="top-right-bar">
+  <button class="help-toggle" id="help-toggle" aria-label="Show controls help">?</button>
+  <div class="logo3d">
+    <a href="https://coreinfra.ru" target="_blank" rel="noopener noreferrer" aria-label="CoreInfra">
+      <div class="logo3d-inner">
+        <span class="logo3d-face front"><img src="logo-rect.png" alt="CoreInfra"></span>
+        <span class="logo3d-face back"><img src="logo-rect.png" alt="CoreInfra"></span>
+      </div>
+    </a>
+  </div>
+</div>
+
+<div class="help-card" id="help-card" hidden>
+  <button class="help-close" id="help-close" aria-label="Dismiss help">×</button>
+  <h2><a href="https://coreinfra.ru" target="_blank" rel="noopener noreferrer">COREINFRA</a>, think deep, think AI, think with us!</h2>
+  <p>Drag to pan · scroll or pinch to zoom · double‑click to zoom in.</p>
+  <p class="help-keys"><kbd>+</kbd>/<kbd>−</kbd> zoom · arrows pan · <kbd>R</kbd> reset · <kbd>?</kbd> toggle this</p>
+</div>
+
+<div class="controls" id="controls">
+  <div class="control-group">
+    <button class="icon-btn" id="zoom-out" aria-label="Zoom out">−</button>
+    <button class="icon-btn" id="zoom-in" aria-label="Zoom in">+</button>
+    <button class="text-btn" id="reset-btn">Reset view</button>
+  </div>
+  <div class="control-group">
+    <label class="ctrl-label" for="iterations">Detail <span id="iter-value">300</span></label>
+    <input type="range" id="iterations" min="50" max="2000" step="10" value="300">
+  </div>
+  <div class="control-group palette-group" role="radiogroup" aria-label="Color palette">
+    <button class="swatch active" data-palette="0" style="background:linear-gradient(135deg,#28324a,#7a5a8c,#cf9271)" aria-label="Aurora palette"></button>
+    <button class="swatch" data-palette="1" style="background:linear-gradient(135deg,#3a1f14,#a8471f,#f2b544)" aria-label="Ember palette"></button>
+    <button class="swatch" data-palette="2" style="background:linear-gradient(135deg,#0c2233,#1c5378,#8fd0d8)" aria-label="Deep sea palette"></button>
+    <button class="swatch" data-palette="3" style="background:linear-gradient(135deg,#1a1a1a,#7d7d7d,#e8e8e8)" aria-label="Monochrome palette"></button>
+  </div>
+</div>
+
+<!-- <div class="fallback" id="fallback" hidden>
+  <p>Your browser doesn't support WebGL, which this fractal viewer needs. Try a recent version of Chrome, Firefox, Safari, or Edge.</p>
+</div> -->
+
+<script>
+(function () {
+  var canvas = document.getElementById('gl');
+  var gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' }) ||
+            canvas.getContext('experimental-webgl');
+
+  // document.getElementById('fallback').hidden = true;
+  if (!gl) {
+    document.getElementById('fallback').hidden = false;
+    canvas.hidden = true;
+    document.getElementById('controls').hidden = true;
+    document.getElementById('hud').hidden = true;
+    document.getElementById('help-toggle').hidden = true;
+    return;
+  }
+
+  var VERT_SRC = 'attribute vec2 a_position;\n' +
+    'void main() {\n' +
+    '  gl_Position = vec4(a_position, 0.0, 1.0);\n' +
+    '}';
+
+  var FRAG_SRC = 'precision highp float;\n' +
+    'uniform vec2 u_resolution;\n' +
+    'uniform vec2 u_center;\n' +
+    'uniform float u_scale;\n' +
+    'uniform float u_maxIter;\n' +
+    'uniform int u_palette;\n' +
+    'vec3 cospal(float t, vec3 a, vec3 b, vec3 c, vec3 d) {\n' +
+    '  return a + b * cos(6.28318530718 * (c * t + d));\n' +
+    '}\n' +
+    'void main() {\n' +
+    '  vec2 uv = (gl_FragCoord.xy / u_resolution - 0.5) * 2.0;\n' +
+    '  float aspect = u_resolution.x / u_resolution.y;\n' +
+    '  vec2 c = u_center + vec2(uv.x * aspect, uv.y) * u_scale;\n' +
+    '  vec2 z = vec2(0.0);\n' +
+    '  float n = 0.0;\n' +
+    '  bool escaped = false;\n' +
+    '  for (int i = 0; i < 2000; i++) {\n' +
+    '    if (n >= u_maxIter) break;\n' +
+    '    z = vec2(z.x * z.x - z.y * z.y, 2.0 * z.x * z.y) + c;\n' +
+    '    n += 1.0;\n' +
+    '    if (dot(z, z) > 4.0) { escaped = true; break; }\n' +
+    '  }\n' +
+    '  vec3 color;\n' +
+    '  if (!escaped) {\n' +
+    '    color = vec3(0.016, 0.024, 0.035);\n' +
+    '  } else {\n' +
+    '    float sn = n - log2(log2(dot(z, z)));\n' +
+    '    float t = sn * 0.026;\n' +
+    '    if (u_palette == 0) {\n' +
+    '      color = cospal(t, vec3(0.48, 0.46, 0.52), vec3(0.42, 0.40, 0.46), vec3(1.0, 1.0, 1.0), vec3(0.0, 0.12, 0.26));\n' +
+    '    } else if (u_palette == 1) {\n' +
+    '      color = cospal(t, vec3(0.5, 0.32, 0.2), vec3(0.42, 0.32, 0.22), vec3(1.0, 0.9, 0.6), vec3(0.0, 0.08, 0.15));\n' +
+    '    } else if (u_palette == 2) {\n' +
+    '      color = cospal(t, vec3(0.18, 0.32, 0.46), vec3(0.22, 0.28, 0.38), vec3(1.0, 0.9, 0.7), vec3(0.15, 0.2, 0.3));\n' +
+    '    } else {\n' +
+    '      color = vec3(0.5 + 0.5 * cos(6.28318530718 * t));\n' +
+    '    }\n' +
+    '  }\n' +
+    '  gl_FragColor = vec4(color, 1.0);\n' +
+    '}';
+
+  function compileShader(type, source) {
+    var shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+      var info = gl.getShaderInfoLog(shader);
+      gl.deleteShader(shader);
+      throw new Error(info);
+    }
+    return shader;
+  }
+
+  var program;
+  try {
+    var vs = compileShader(gl.VERTEX_SHADER, VERT_SRC);
+    var fs = compileShader(gl.FRAGMENT_SHADER, FRAG_SRC);
+    program = gl.createProgram();
+    gl.attachShader(program, vs);
+    gl.attachShader(program, fs);
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      throw new Error(gl.getProgramInfoLog(program));
+    }
+  } catch (err) {
+    document.getElementById('fallback').hidden = false;
+    document.querySelector('.fallback p').textContent = 'This fractal viewer could not start its graphics pipeline in this browser.';
+    canvas.hidden = true;
+    document.getElementById('controls').hidden = true;
+    document.getElementById('hud').hidden = true;
+    document.getElementById('help-toggle').hidden = true;
+    return;
+  }
+
+  gl.useProgram(program);
+
+  var posBuffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, posBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  var posLoc = gl.getAttribLocation(program, 'a_position');
+  gl.enableVertexAttribArray(posLoc);
+  gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+
+  var uResolution = gl.getUniformLocation(program, 'u_resolution');
+  var uCenter = gl.getUniformLocation(program, 'u_center');
+  var uScale = gl.getUniformLocation(program, 'u_scale');
+  var uMaxIter = gl.getUniformLocation(program, 'u_maxIter');
+  var uPalette = gl.getUniformLocation(program, 'u_palette');
+
+  var NEEDED_HALF_WIDTH = 2.0;
+  var NEEDED_HALF_HEIGHT = 1.4;
+  var CENTER_CX = -0.75;
+  var CENTER_CY = 0.0;
+
+  function computeDefaultScale(aspect) {
+    return Math.max(NEEDED_HALF_HEIGHT, NEEDED_HALF_WIDTH / aspect);
+  }
+
+  function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+
+  function resizeCanvas() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var w = Math.round(canvas.clientWidth * dpr);
+    var h = Math.round(canvas.clientHeight * dpr);
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    needsRender = true;
+  }
+
+  var needsRender = true;
+  var iterations = parseInt(document.getElementById('iterations').value, 10);
+  var palette = 0;
+
+  resizeCanvas();
+  var initialAspect = canvas.width / canvas.height;
+  var DEFAULT_VIEW = { cx: CENTER_CX, cy: CENTER_CY, scale: computeDefaultScale(initialAspect) };
+  var MIN_SCALE = 1e-13;
+  var MAX_SCALE = DEFAULT_VIEW.scale * 2.5;
+  var PRECISION_WARN_SCALE = 3e-6;
+
+  var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var view = { cx: DEFAULT_VIEW.cx, cy: DEFAULT_VIEW.cy, scale: reducedMotion ? DEFAULT_VIEW.scale : DEFAULT_VIEW.scale * 3 };
+  var introActive = !reducedMotion;
+  var introFrom = view.scale;
+  var introStart = null;
+  var INTRO_DURATION = 1100;
+
+  window.addEventListener('resize', resizeCanvas);
+
+  function screenToComplex(clientX, clientY, rect, v) {
+    var px = clientX - rect.left, py = clientY - rect.top;
+    var nx = (px / rect.width - 0.5) * 2;
+    var ny = (0.5 - py / rect.height) * 2;
+    var aspect = rect.width / rect.height;
+    return { re: v.cx + nx * aspect * v.scale, im: v.cy + ny * v.scale };
+  }
+
+  function rectOf() { return canvas.getBoundingClientRect(); }
+
+  function zoomAt(clientX, clientY, rect, factor) {
+    var before = screenToComplex(clientX, clientY, rect, view);
+    view.scale = clamp(view.scale * factor, MIN_SCALE, MAX_SCALE);
+    var after = screenToComplex(clientX, clientY, rect, view);
+    view.cx += before.re - after.re;
+    view.cy += before.im - after.im;
+    needsRender = true;
+  }
+
+  function panBy(oldX, oldY, newX, newY, rect) {
+    var before = screenToComplex(oldX, oldY, rect, view);
+    var after = screenToComplex(newX, newY, rect, view);
+    view.cx += before.re - after.re;
+    view.cy += before.im - after.im;
+    needsRender = true;
+  }
+
+  function panByOffset(dxFrac, dyFrac) {
+    var rect = rectOf();
+    var oldX = rect.left + rect.width / 2, oldY = rect.top + rect.height / 2;
+    var newX = oldX - dxFrac * rect.width, newY = oldY - dyFrac * rect.height;
+    panBy(oldX, oldY, newX, newY, rect);
+  }
+
+  function decimalsFor(scale) {
+    return clamp(Math.round(3 - Math.log(scale) / Math.LN10), 4, 15);
+  }
+
+  function formatZoom(z) {
+    if (z < 1000) return z.toFixed(z < 10 ? 2 : 1) + '×';
+    return z.toExponential(2) + '×';
+  }
+
+  var reEl = document.getElementById('val-re');
+  var imEl = document.getElementById('val-im');
+  var zoomEl = document.getElementById('val-zoom');
+  var precisionWarn = document.getElementById('precision-warn');
+
+  function updateHud() {
+    var d = decimalsFor(view.scale);
+    reEl.textContent = view.cx.toFixed(d);
+    imEl.textContent = view.cy.toFixed(d);
+    zoomEl.textContent = formatZoom(DEFAULT_VIEW.scale / view.scale);
+    precisionWarn.hidden = view.scale >= PRECISION_WARN_SCALE;
+  }
+
+  function render() {
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.uniform2f(uResolution, canvas.width, canvas.height);
+    gl.uniform2f(uCenter, view.cx, view.cy);
+    gl.uniform1f(uScale, view.scale);
+    gl.uniform1f(uMaxIter, iterations);
+    gl.uniform1i(uPalette, palette);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    updateHud();
+  }
+
+  function tick(ts) {
+    if (introActive) {
+      if (introStart === null) introStart = ts;
+      var t = Math.min(1, (ts - introStart) / INTRO_DURATION);
+      var eased = 1 - Math.pow(1 - t, 3);
+      view.scale = introFrom + (DEFAULT_VIEW.scale - introFrom) * eased;
+      needsRender = true;
+      if (t >= 1) introActive = false;
+    }
+    if (needsRender) { render(); needsRender = false; }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  // Pointer interaction: pan (1 finger / mouse drag) and pinch-zoom (2 fingers)
+  var pointers = new Map();
+  var lastPan = null;
+  var pinch = null;
+
+  function updateGestureState() {
+    if (pointers.size === 1) {
+      var p = pointers.values().next().value;
+      lastPan = { x: p.x, y: p.y };
+      pinch = null;
+    } else if (pointers.size === 2) {
+      var pts = Array.from(pointers.values());
+      pinch = {
+        dist: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y),
+        midX: (pts[0].x + pts[1].x) / 2,
+        midY: (pts[0].y + pts[1].y) / 2
+      };
+      lastPan = null;
+    } else {
+      lastPan = null;
+      pinch = null;
+    }
+  }
+
+  var lastTapTime = 0, lastTapPos = null;
+  function maybeDoubleTap(e) {
+    if (e.pointerType !== 'touch') return;
+    var now = performance.now();
+    if (lastTapPos && now - lastTapTime < 350 && Math.hypot(e.clientX - lastTapPos.x, e.clientY - lastTapPos.y) < 24) {
+      zoomAt(e.clientX, e.clientY, rectOf(), 0.4);
+      lastTapTime = 0; lastTapPos = null;
+    } else {
+      lastTapTime = now; lastTapPos = { x: e.clientX, y: e.clientY };
+    }
+  }
+
+  canvas.addEventListener('pointerdown', function (e) {
+    canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    updateGestureState();
+    canvas.classList.add('panning');
+    maybeDoubleTap(e);
+  });
+
+  canvas.addEventListener('pointermove', function (e) {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    var rect = rectOf();
+    if (pointers.size === 1 && lastPan) {
+      var p = pointers.values().next().value;
+      panBy(lastPan.x, lastPan.y, p.x, p.y, rect);
+      lastPan = { x: p.x, y: p.y };
+    } else if (pointers.size === 2 && pinch) {
+      var pts = Array.from(pointers.values());
+      var dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      var midX = (pts[0].x + pts[1].x) / 2, midY = (pts[0].y + pts[1].y) / 2;
+      var factor = pinch.dist / Math.max(dist, 1);
+      var before = screenToComplex(pinch.midX, pinch.midY, rect, view);
+      view.scale = clamp(view.scale * factor, MIN_SCALE, MAX_SCALE);
+      var after = screenToComplex(midX, midY, rect, view);
+      view.cx += before.re - after.re;
+      view.cy += before.im - after.im;
+      pinch = { dist: dist, midX: midX, midY: midY };
+      needsRender = true;
+    }
+  });
+
+  function endPointer(e) {
+    pointers.delete(e.pointerId);
+    updateGestureState();
+    if (pointers.size === 0) canvas.classList.remove('panning');
+  }
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+
+  canvas.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    var factor = Math.exp(e.deltaY * 0.0018);
+    zoomAt(e.clientX, e.clientY, rectOf(), factor);
+  }, { passive: false });
+
+  canvas.addEventListener('dblclick', function (e) {
+    zoomAt(e.clientX, e.clientY, rectOf(), 0.4);
+  });
+
+  window.addEventListener('keydown', function (e) {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    var rect = rectOf();
+    var cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+    switch (e.key) {
+      case '+': case '=': zoomAt(cx, cy, rect, 0.7); break;
+      case '-': case '_': zoomAt(cx, cy, rect, 1 / 0.7); break;
+      case 'r': case 'R':
+        view.cx = DEFAULT_VIEW.cx; view.cy = DEFAULT_VIEW.cy; view.scale = DEFAULT_VIEW.scale;
+        needsRender = true;
+        break;
+      case '?': setHelpVisible(helpCard.hidden); break;
+      case 'ArrowUp': panByOffset(0, -0.12); break;
+      case 'ArrowDown': panByOffset(0, 0.12); break;
+      case 'ArrowLeft': panByOffset(-0.12, 0); break;
+      case 'ArrowRight': panByOffset(0.12, 0); break;
+      default: return;
+    }
+    e.preventDefault();
+  });
+
+  document.getElementById('zoom-in').addEventListener('click', function () {
+    var rect = rectOf();
+    zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, rect, 0.6);
+  });
+  document.getElementById('zoom-out').addEventListener('click', function () {
+    var rect = rectOf();
+    zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, rect, 1 / 0.6);
+  });
+  document.getElementById('reset-btn').addEventListener('click', function () {
+    view.cx = DEFAULT_VIEW.cx; view.cy = DEFAULT_VIEW.cy; view.scale = DEFAULT_VIEW.scale;
+    needsRender = true;
+  });
+
+  var iterSlider = document.getElementById('iterations');
+  var iterValueEl = document.getElementById('iter-value');
+  iterValueEl.textContent = iterations;
+  iterSlider.addEventListener('input', function () {
+    iterations = parseInt(iterSlider.value, 10);
+    iterValueEl.textContent = iterations;
+    needsRender = true;
+  });
+
+  var paletteButtons = Array.prototype.slice.call(document.querySelectorAll('.swatch'));
+  paletteButtons.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      paletteButtons.forEach(function (b) { b.classList.remove('active'); });
+      btn.classList.add('active');
+      palette = parseInt(btn.dataset.palette, 10);
+      needsRender = true;
+    });
+  });
+
+  var helpCard = document.getElementById('help-card');
+  var helpToggle = document.getElementById('help-toggle');
+  var helpClose = document.getElementById('help-close');
+
+  function setHelpVisible(v) { helpCard.hidden = !v; }
+
+  var helpDismissed = false;
+  try { helpDismissed = localStorage.getItem('mandelbrot-help-dismissed') === '1'; } catch (e) {}
+  setHelpVisible(!helpDismissed);
+
+  helpToggle.addEventListener('click', function () { setHelpVisible(helpCard.hidden); });
+  helpClose.addEventListener('click', function () {
+    setHelpVisible(false);
+    try { localStorage.setItem('mandelbrot-help-dismissed', '1'); } catch (e) {}
+  });
+})();
+</script>
