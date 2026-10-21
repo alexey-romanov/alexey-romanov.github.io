@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="72" viewBox="0 0 96 72" fill="none" shape-rendering="crispEdges">
+  <style>
+    .activity { animation: traffic 3.6s steps(1, end) infinite; }
+    .activity-b { animation-duration: 4.7s; animation-delay: -1.4s; }
+    .activity-c { animation-duration: 3.1s; animation-delay: -2.1s; }
+    @keyframes traffic {
+      0%, 32%, 52%, 80%, 100% { opacity: .35; }
+      12%, 44%, 70% { opacity: 1; }
+    }
+    @media (prefers-reduced-motion: reduce) { .activity { animation: none; } }
+  </style>
+  <!-- A four-port Ethernet switch, drawn on a small pixel grid. -->
+  <path fill="#70867a" opacity=".25" d="M8 54h68v2H8zM76 50h10v4H76z"/>
+  <!-- Metal lid, front panel and shaded side. -->
+  <path fill="#354753" d="M8 30h4v-4h4v-4h4v-4h4v-2h62v2h4v24h-4v4h-4v4h-4v4H8z"/>
+  <path fill="#d7e0d6" d="M12 30h4v-4h4v-4h4v-4h60v2h-4v4h-4v4h-4v2z"/>
+  <path fill="#edf0de" d="M10 32h66v18H10z"/>
+  <path fill="#bfcfc8" d="M10 48h66v2H10z"/>
+  <path fill="#6484a1" d="M78 32h2v-4h4v-4h4v16h-4v4h-4v4h-2z"/>
+  <path fill="#91abc0" d="M78 32h2v-4h4v-4h2v2h-2v4h-4v4h-2z"/>
+  <!-- Three ventilation slots on the lid. -->
+  <path fill="#92a8a6" d="M32 22h18v2H32zM28 26h18v2H28zM56 22h8v2h-8z"/>
+  <!-- Dark RJ45 sockets and one empty port with visible contacts. -->
+  <path fill="#354753" d="M14 39h12v10H14zM30 39h12v10H30zM46 39h12v10H46zM62 39h12v10H62z"/>
+  <path fill="#718681" d="M32 41h8v5h-8z"/>
+  <path fill="#d3be79" d="M33 41h1v2h-1zM35 41h1v2h-1zM37 41h1v2h-1zM39 41h1v2h-1z"/>
+  <!-- Plug boots and small retaining clips. -->
+  <path fill="#547ea1" d="M16 43h8v10h-8z"/>
+  <path fill="#b2a574" d="M48 43h8v10h-8z"/>
+  <path fill="#769286" d="M64 43h8v10h-8z"/>
+  <path fill="#d8e3d9" d="M18 41h4v4h-4zM50 41h4v4h-4zM66 41h4v4h-4z"/>
+  <!-- Link indicators blink independently; the power indicator stays on. -->
+  <path fill="#526b58" d="M16 35h4v2h-4zM32 35h4v2h-4zM48 35h4v2h-4zM64 35h4v2h-4z"/>
+  <path class="activity" fill="#a1d257" d="M16 35h4v2h-4z"/>
+  <path class="activity activity-b" fill="#a1d257" d="M48 35h4v2h-4z"/>
+  <path class="activity activity-c" fill="#e2c778" d="M64 35h4v2h-4z"/>
+  <path fill="#86b05b" d="M70 35h2v2h-2z"/>
+</svg>
