@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phong vs Blinn-Phong</title>
+<style>
+  :root {
+    --bg: #111317; --panel: #1b1e24ee; --line: #2c313a; --text: #d7dbe2; --muted: #8a919e; --accent: #e0b84a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 12px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+  #view { position: fixed; inset: 0; }
+  canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+  canvas:active { cursor: grabbing; }
+
+  #panel { position: fixed; top: 12px; right: 12px; bottom: 12px; width: 300px; overflow-y: auto;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 12px 12px;
+    backdrop-filter: blur(6px); }
+  #panel h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted);
+    margin: 14px 0 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+  #panel h2:first-child { border-top: 0; }
+  .row { display: grid; grid-template-columns: 96px 1fr 44px; align-items: center; gap: 8px; min-height: 24px; }
+  .row label { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row output { text-align: right; font-variant-numeric: tabular-nums; }
+  .row input[type=range] { width: 100%; accent-color: var(--accent); }
+  .row input[type=color] { width: 100%; height: 20px; border: 1px solid var(--line); background: none; padding: 0; border-radius: 4px; }
+  .row select { width: 100%; background: #23272f; color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 2px 4px; }
+  .row.check { grid-template-columns: 96px 1fr; }
+  .row.check input { justify-self: start; accent-color: var(--accent); }
+  .btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  button { background: #23272f; color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 4px 8px; cursor: pointer; font: inherit; }
+  button:hover { border-color: var(--accent); }
+
+  #split { position: fixed; top: 0; bottom: 0; width: 0; border-left: 1px dashed #ffffff55; pointer-events: none; display: none; }
+  #split span { position: absolute; top: 40px; white-space: nowrap; background: #000a; padding: 2px 6px; border-radius: 3px; }
+  #split .l { right: 8px; } #split .r { left: 8px; }
+
+  #status { position: fixed; left: 12px; bottom: 12px; color: var(--muted); max-width: calc(100% - 340px); }
+  #status b { color: var(--text); font-weight: 600; }
+  #status a { color: var(--accent); }
+  .cube-label { position: fixed; display: none; pointer-events: none; color: #fff; font-size: 10px; text-shadow: 0 0 2px #000, 0 0 2px #000; }
+  #help { position: fixed; left: 12px; top: 12px; color: var(--muted); }
+  /* FPS widget: top right, just left of the panel (panel: right 12px + 300px wide). */
+  #fps { position: fixed; top: 12px; right: 324px; display: flex; align-items: center; gap: 8px; padding: 4px 8px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 6px; pointer-events: none;
+    font-variant-numeric: tabular-nums; }
+  #fps b { color: var(--text); font-weight: 600; min-width: 22px; text-align: right; }
+  #fps span { color: var(--muted); min-width: 52px; }
+  #fps canvas { width: 80px; height: 22px; cursor: default; }
+  #drop { position: fixed; inset: 0; display: none; place-items: center; background: #0008; font-size: 18px; border: 2px dashed var(--accent); }
+  body.dragging #drop { display: grid; }
+  @media (max-width: 640px) {
+    #panel { top: auto; left: 8px; right: 8px; width: auto; height: 45%; }
+    #status { max-width: none; bottom: calc(45% + 20px); }
+    #fps { right: 8px; top: 8px; }
+    #help { max-width: calc(100% - 280px); }
+  }
+</style>
+</head>
+<body>
+<div id="view"><canvas id="gl"></canvas></div>
+<div id="split"><span class="l">Phong</span><span class="r">Blinn-Phong</span></div>
+<div id="help">Drag: orbit camera · Shift/Right-drag: move light · Wheel: zoom · Drop a .glb/.obj/.stl to load</div>
+<div id="status"></div>
+<div id="fps"><b>–</b> fps <span></span><canvas width="80" height="22"></canvas></div>
+<div id="panel"></div>
+<div id="drop">Drop model file</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
