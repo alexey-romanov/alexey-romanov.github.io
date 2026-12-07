@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TCR Signaling Cascade</title>
+<link rel="shortcut icon" href="favicon.ico">
+<style>
+:root {
+  --bg: #f7f6f2; --surface: #ffffff; --surface-2: #f1efe9;
+  --ink: #1d1d1f; --muted: #5d5d66; --line: #d9d5cc; --line-strong: #8a857a;
+  --kin: #0f766e; --kin-bg: #d5f0ec;
+  --ca: #1d5fbf; --ca-bg: #dce8fb;
+  --nf: #7c3aed; --nf-bg: #ece4fd;
+  --mk: #c2570c; --mk-bg: #fde6d3;
+  --itam: #b8860b; --itam-bg: #fbefc4;
+  --neg: #c0262d; --neg-bg: #fadede;
+  --mem: #ece1c8; --mem-line: #c4ae80;
+  --nuc: #eef3ea; --nuc-line: #9db08f;
+  --er: #f5eaf2; --er-line: #c49ab9;
+  --pep: #d0367a;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121316; --surface: #1b1d21; --surface-2: #23262b;
+    --ink: #ececec; --muted: #a3a3ad; --line: #34373d; --line-strong: #7a7d85;
+    --kin: #4fd1c0; --kin-bg: #133a36;
+    --ca: #6aa6ff; --ca-bg: #172a47;
+    --nf: #b18cff; --nf-bg: #2a1f47;
+    --mk: #ff9a52; --mk-bg: #452815;
+    --itam: #f2c94c; --itam-bg: #3d3212;
+    --neg: #ff6b6b; --neg-bg: #451b1d;
+    --mem: #3a3223; --mem-line: #6e5d3c;
+    --nuc: #1c2619; --nuc-line: #4b6340;
+    --er: #2c1f29; --er-line: #77506c;
+    --pep: #ff6fae;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121316; --surface: #1b1d21; --surface-2: #23262b;
+  --ink: #ececec; --muted: #a3a3ad; --line: #34373d; --line-strong: #7a7d85;
+  --kin: #4fd1c0; --kin-bg: #133a36;
+  --ca: #6aa6ff; --ca-bg: #172a47;
+  --nf: #b18cff; --nf-bg: #2a1f47;
+  --mk: #ff9a52; --mk-bg: #452815;
+  --itam: #f2c94c; --itam-bg: #3d3212;
+  --neg: #ff6b6b; --neg-bg: #451b1d;
+  --mem: #3a3223; --mem-line: #6e5d3c;
+  --nuc: #1c2619; --nuc-line: #4b6340;
+  --er: #2c1f29; --er-line: #77506c;
+  --pep: #ff6fae;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main { max-width: 980px; margin: 0 auto; padding: 32px 16px 80px; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); line-height: 1.15; margin: 0 0 8px; letter-spacing: -0.02em; }
+h2 { font-size: 1.5rem; margin: 56px 0 8px; letter-spacing: -0.01em; }
+h3 { font-size: 1.1rem; margin: 28px 0 6px; }
+p { margin: 10px 0; }
+.lede { color: var(--muted); font-size: 1.1rem; max-width: 70ch; }
+.step { display: inline-block; font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--kin); }
+a { color: var(--ca); }
+code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; }
+sub, sup { line-height: 0; }
+
+nav.toc { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; margin: 24px 0; }
+nav.toc ol { margin: 4px 0 0; padding-left: 22px; columns: 2; column-gap: 32px; }
+nav.toc li { break-inside: avoid; }
+@media (max-width: 640px) { nav.toc ol { columns: 1; } }
+
+figure { margin: 20px 0; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+figure svg { display: block; width: 100%; height: auto; }
+figcaption { color: var(--muted); font-size: .9rem; margin-top: 10px; }
+figcaption b { color: var(--ink); }
+
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 720px) { .grid2 { grid-template-columns: 1fr; } }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+.card h4 { margin: 0 0 6px; font-size: 1rem; }
+.card p, .card ul { margin: 6px 0; font-size: .95rem; }
+.card ul { padding-left: 18px; }
+.callout { border-left: 4px solid var(--kin); background: var(--kin-bg); padding: 10px 14px; border-radius: 0 10px 10px 0; margin: 16px 0; }
+.callout.neg { border-color: var(--neg); background: var(--neg-bg); }
+
+.tablewrap { overflow-x: auto; margin: 16px 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: .93rem; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { background: var(--surface-2); font-weight: 600; }
+tr:last-child td { border-bottom: none; }
+
+.chip { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: .8rem; font-weight: 600; border: 1px solid; }
+.chip.ca { color: var(--ca); background: var(--ca-bg); border-color: var(--ca); }
+.chip.nf { color: var(--nf); background: var(--nf-bg); border-color: var(--nf); }
+.chip.mk { color: var(--mk); background: var(--mk-bg); border-color: var(--mk); }
+.chip.kin { color: var(--kin); background: var(--kin-bg); border-color: var(--kin); }
+.chip.neg { color: var(--neg); background: var(--neg-bg); border-color: var(--neg); }
+
+.legend { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.legend button {
+  font: inherit; font-size: .85rem; cursor: pointer; padding: 4px 12px; border-radius: 999px;
+  border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--ink);
+}
+.legend button[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 1px; }
+
+ol.timeline { list-style: none; padding: 0; margin: 16px 0; border-left: 2px solid var(--line-strong); }
+ol.timeline li { position: relative; padding: 0 0 14px 20px; }
+ol.timeline li::before { content: ""; position: absolute; left: -7px; top: 7px; width: 12px; height: 12px; border-radius: 50%; background: var(--kin); }
+ol.timeline .t { font-weight: 700; font-variant-numeric: tabular-nums; display: inline-block; min-width: 92px; }
+
+.themebtn { float: right; font: inherit; font-size: .85rem; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+
+/* ---------- SVG styling ---------- */
+svg text { fill: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 13px; }
+svg .b { font-weight: 700; }
+svg .sm { font-size: 11px; fill: var(--muted); }
+svg .xs { font-size: 10px; fill: var(--muted); }
+svg .mid { text-anchor: middle; }
+svg .end { text-anchor: end; }
+svg .node { fill: var(--surface-2); stroke: var(--line-strong); stroke-width: 1.2; }
+svg .kin { fill: var(--kin-bg); stroke: var(--kin); stroke-width: 1.5; }
+svg .ca { fill: var(--ca-bg); stroke: var(--ca); stroke-width: 1.5; }
+svg .nf { fill: var(--nf-bg); stroke: var(--nf); stroke-width: 1.5; }
+svg .mk { fill: var(--mk-bg); stroke: var(--mk); stroke-width: 1.5; }
+svg .negf { fill: var(--neg-bg); stroke: var(--neg); stroke-width: 1.5; }
+svg .itam { fill: var(--itam-bg); stroke: var(--itam); stroke-width: 1.5; }
+svg .mem { fill: var(--mem); stroke: var(--mem-line); stroke-width: 1.2; }
+svg .nucleus { fill: var(--nuc); stroke: var(--nuc-line); stroke-width: 2; stroke-dasharray: 6 4; }
+svg .er { fill: var(--er); stroke: var(--er-line); stroke-width: 2; }
+svg .pep { fill: var(--pep); }
+svg .phos { fill: var(--itam); stroke: none; }
+svg .phos-t { fill: var(--bg); font-size: 9px; font-weight: 800; text-anchor: middle; }
+svg .tail { stroke: var(--line-strong); stroke-width: 4; stroke-linecap: round; fill: none; }
+svg .link { stroke: var(--line-strong); stroke-width: 1.5; fill: none; }
+svg .arr { stroke: var(--ink); stroke-width: 1.6; fill: none; marker-end: url(#m-ink); }
+svg .arr-k { stroke: var(--kin); stroke-width: 1.8; fill: none; marker-end: url(#m-kin); }
+svg .arr-ca { stroke: var(--ca); stroke-width: 1.8; fill: none; marker-end: url(#m-ca); }
+svg .arr-nf { stroke: var(--nf); stroke-width: 1.8; fill: none; marker-end: url(#m-nf); }
+svg .arr-mk { stroke: var(--mk); stroke-width: 1.8; fill: none; marker-end: url(#m-mk); }
+svg .arr-neg { stroke: var(--neg); stroke-width: 1.8; fill: none; marker-end: url(#m-neg); }
+svg .dash { stroke-dasharray: 5 4; }
+svg .t-ca { fill: var(--ca); } svg .t-nf { fill: var(--nf); } svg .t-mk { fill: var(--mk); }
+svg .t-kin { fill: var(--kin); } svg .t-neg { fill: var(--neg); } svg .t-itam { fill: var(--itam); }
+svg .ion { fill: var(--ca); }
+svg g[data-branch] { transition: opacity .25s; }
+svg.focus g[data-branch]:not(.on) { opacity: .15; }
+</style>
+</head>
+<body>
+
+<!-- shared arrowhead markers -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="m-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--ink)"/></marker>
+    <marker id="m-kin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--kin)"/></marker>
+    <marker id="m-ca" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--ca)"/></marker>
+    <marker id="m-nf" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--nf)"/></marker>
+    <marker id="m-mk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--mk)"/></marker>
+    <marker id="m-neg" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M5 0V10" style="stroke:var(--neg);stroke-width:3"/></marker>
+  </defs>
+</svg>
+
+<main>
+<button class="themebtn" id="themebtn" type="button">Toggle theme</button>
+<span class="step">Immunology · signal transduction</span>
+<h1>How the T-cell receptor turns a peptide into a gene program</h1>
+<p class="lede">When a T cell's receptor binds a peptide presented on MHC, a chain of tyrosine kinases, adaptor scaffolds and second messengers converts that contact into three transcription factors (NFAT, NF-κB and AP-1). Together they switch on IL-2, proliferation and effector function. This page follows the signal from the membrane to the nucleus, step by step.</p>
+
+<nav class="toc" aria-label="Contents">
+  <b>Contents</b>
+  <ol>
+    <li><a href="#complex">The TCR–CD3 complex</a></li>
+    <li><a href="#trigger">Triggering: Lck and ITAMs</a></li>
+    <li><a href="#zap">ZAP-70 and the LAT signalosome</a></li>
+    <li><a href="#branches">Three branches to the nucleus</a></li>
+    <li><a href="#calcium">Calcium and NFAT in detail</a></li>
+    <li><a href="#nfkb">PKCθ and NF-κB</a></li>
+    <li><a href="#mapk">Ras, MAPK and AP-1</a></li>
+    <li><a href="#cd28">CD28 costimulation (signal 2)</a></li>
+    <li><a href="#il2">Integration at the IL-2 promoter</a></li>
+    <li><a href="#synapse">Cytoskeleton and the immunological synapse</a></li>
+    <li><a href="#brakes">Brakes: negative regulation</a></li>
+    <li><a href="#timeline">Timeline</a></li>
+    <li><a href="#clinic">Drugs and disease</a></li>
+  </ol>
+</nav>
+
+<!-- ============================================================ -->
+<h2 id="complex">1 · The TCR–CD3 complex</h2>
+<p>The αβ TCR heterodimer does the recognising, but it has only a few cytoplasmic residues and no signalling capacity of its own. Signalling is delegated to the invariant <b>CD3</b> chains, which assemble as three dimers: <b>CD3εγ</b>, <b>CD3εδ</b> and the <b>ζζ</b> homodimer (CD247). Charged residues inside the membrane (basic on TCRα/β, acidic on CD3) hold the octamer together.</p>
+<p>Each CD3 cytoplasmic tail carries <b>ITAMs</b> (immunoreceptor tyrosine-based activation motifs) with the consensus <span class="mono">YxxL/I‑x<sub>6–8</sub>‑YxxL/I</span>. ε, γ and δ have one ITAM each and ζ has three, giving <b>10 ITAMs and 20 phosphorylatable tyrosines</b> per receptor. This lets the complex scale its output with signal strength.</p>
+
+<figure>
+<svg viewBox="0 0 820 470" role="img" aria-labelledby="f1t">
+  <title id="f1t">Diagram of the TCR–CD3 complex bound to peptide–MHC, with CD4 and Lck</title>
+  <!-- APC membrane -->
+  <rect class="mem" x="0" y="10" width="820" height="30"/>
+  <text class="sm" x="12" y="30">Antigen-presenting cell membrane</text>
+  <!-- MHC II -->
+  <rect class="node" x="355" y="40" width="50" height="68" rx="12"/>
+  <rect class="node" x="410" y="40" width="50" height="68" rx="12"/>
+  <text class="xs mid" x="380" y="78">MHC α</text>
+  <text class="xs mid" x="435" y="78">MHC β</text>
+  <ellipse class="pep" cx="407" cy="111" rx="34" ry="6"/>
+  <text class="sm end" x="340" y="104">peptide on MHC-II</text>
+  <!-- TCR alpha / beta -->
+  <rect class="node" x="360" y="122" width="42" height="48" rx="14"/>
+  <rect class="node" x="360" y="174" width="42" height="46" rx="14"/>
+  <rect class="node" x="412" y="122" width="42" height="48" rx="14"/>
+  <rect class="node" x="412" y="174" width="42" height="46" rx="14"/>
+  <text class="b mid" x="381" y="151">Vα</text><text class="b mid" x="433" y="151">Vβ</text>
+  <text class="mid" x="381" y="202">Cα</text><text class="mid" x="433" y="202">Cβ</text>
+  <rect x="377" y="220" width="8" height="84" style="fill:var(--line-strong)"/>
+  <rect x="429" y="220" width="8" height="84" style="fill:var(--line-strong)"/>
+  <text class="sm mid" x="407" y="245" style="font-size:9px">α β</text>
+  <!-- T cell membrane -->
+  <rect class="mem" x="0" y="252" width="820" height="46"/>
+  <text class="sm" x="12" y="280">T-cell plasma membrane</text>
+  <text class="xs" x="12" y="170">EXTRACELLULAR</text>
+  <text class="xs" x="12" y="420">CYTOPLASM</text>
+  <!-- CD3 epsilon-gamma (left) -->
+  <rect class="node" x="248" y="190" width="38" height="56" rx="16"/>
+  <rect class="node" x="290" y="190" width="38" height="56" rx="16"/>
+  <text class="b mid" x="267" y="223">ε</text><text class="b mid" x="309" y="223">γ</text>
+  <rect x="263" y="246" width="7" height="56" style="fill:var(--line-strong)"/>
+  <rect x="305" y="246" width="7" height="56" style="fill:var(--line-strong)"/>
+  <path class="tail" d="M266 300V378"/><path class="tail" d="M308 300V378"/>
+  <rect class="itam" x="259" y="330" width="14" height="24" rx="3"/>
+  <rect class="itam" x="301" y="330" width="14" height="24" rx="3"/>
+  <text class="sm mid" x="288" y="180">CD3εγ</text>
+  <!-- CD3 epsilon-delta (right) -->
+  <rect class="node" x="486" y="190" width="38" height="56" rx="16"/>
+  <rect class="node" x="528" y="190" width="38" height="56" rx="16"/>
+  <text class="b mid" x="505" y="223">δ</text><text class="b mid" x="547" y="223">ε</text>
+  <rect x="501" y="246" width="7" height="56" style="fill:var(--line-strong)"/>
+  <rect x="543" y="246" width="7" height="56" style="fill:var(--line-strong)"/>
+  <path class="tail" d="M504 300V378"/><path class="tail" d="M546 300V378"/>
+  <rect class="itam" x="497" y="330" width="14" height="24" rx="3"/>
+  <rect class="itam" x="539" y="330" width="14" height="24" rx="3"/>
+  <text class="sm mid" x="526" y="180">CD3δε</text>
+  <!-- zeta zeta -->
+  <path class="tail" d="M396 300V448"/><path class="tail" d="M418 300V448"/>
+  <rect class="itam" x="389" y="318" width="14" height="22" rx="3"/>
+  <rect class="itam" x="389" y="362" width="14" height="22" rx="3"/>
+  <rect class="itam" x="389" y="406" width="14" height="22" rx="3"/>
+  <rect class="itam" x="411" y="318" width="14" height="22" rx="3"/>
+  <rect class="itam" x="411" y="362" width="14" height="22" rx="3"/>
+  <rect class="itam" x="411" y="406" width="14" height="22" rx="3"/>
+  <text class="sm" x="432" y="390">ζζ (CD247)</text>
+  <text class="sm" x="432" y="404">3 ITAMs each</text>
+  <!-- CD4 -->
+  <rect class="node" x="640" y="94" width="44" height="36" rx="12"/>
+  <rect class="node" x="640" y="134" width="44" height="36" rx="12"/>
+  <rect class="node" x="640" y="174" width="44" height="36" rx="12"/>
+  <rect class="node" x="640" y="214" width="44" height="36" rx="12"/>
+  <text class="xs mid" x="662" y="116">D1</text><text class="xs mid" x="662" y="156">D2</text>
+  <text class="xs mid" x="662" y="196">D3</text><text class="xs mid" x="662" y="236">D4</text>
+  <text class="b" x="694" y="160">CD4</text>
+  <text class="sm" x="694" y="176">co-receptor</text>
+  <path class="link dash" d="M640 110 Q 540 80 462 84"/>
+  <text class="xs" x="520" y="76">binds MHC-II β2</text>
+  <rect x="658" y="250" width="8" height="52" style="fill:var(--line-strong)"/>
+  <path class="tail" d="M662 300V330"/>
+  <ellipse class="kin" cx="662" cy="356" rx="46" ry="24"/>
+  <text class="b mid t-kin" x="662" y="361">Lck</text>
+  <text class="xs mid" x="662" y="396">tethered via CxxC zinc clasp</text>
+  <text class="xs mid" x="662" y="410">+ myristoyl/palmitoyl anchor</text>
+  <path class="arr-k dash" d="M616 360 Q 520 380 430 372"/>
+  <text class="xs t-kin" x="455" y="438" style="fill:var(--kin)">Lck phosphorylates ITAM tyrosines</text>
+  <!-- ITAM legend -->
+  <rect class="itam" x="40" y="440" width="14" height="18" rx="3"/>
+  <text class="sm" x="62" y="454">ITAM — YxxL/I‑x(6–8)‑YxxL/I · 10 per complex</text>
+</svg>
+<figcaption><b>Figure 1.</b> The receptor is an octamer: TCRαβ + CD3εγ + CD3δε + ζζ. CD4 (on helper cells) or CD8 (on cytotoxic cells) binds a non-polymorphic part of the same MHC molecule and brings the kinase Lck to the complex.</figcaption>
+</figure>
+
+<!-- ============================================================ -->
+<h2 id="trigger">2 · Triggering: Lck phosphorylates the ITAMs</h2>
+<p><span class="step">Seconds 0–5</span></p>
+<p>Ligand binding does not cause a large shape change that propagates through the membrane. Instead, several mechanisms work together to tip the local kinase-to-phosphatase balance toward phosphorylation:</p>
+<div class="grid2">
+  <div class="card">
+    <h4>Kinetic segregation</h4>
+    <p>The TCR–pMHC bridge spans only ~13–15 nm. That close contact physically squeezes out phosphatases with bulky ectodomains, mainly <b>CD45</b> (~25–40 nm). Lck works on ITAMs inside the zone with little opposition.</p>
+  </div>
+  <div class="card">
+    <h4>Kinetic proofreading</h4>
+    <p>Activation needs several sequential modifications (ITAM phosphorylation, then ZAP-70 docking, then ZAP-70 activation). Any one of them is undone if the TCR lets go early, so only pMHC with long enough dwell times (≳ seconds) reach the end. This is how T cells tell self from foreign peptides that differ by a single residue.</p>
+  </div>
+  <div class="card">
+    <h4>Co-receptor delivery</h4>
+    <p>CD4/CD8 binds the same pMHC and brings its associated Lck right next to the CD3 ITAMs. Co-receptor engagement increases sensitivity about 10–100×, so a few pMHC complexes can trigger a response.</p>
+  </div>
+  <div class="card">
+    <h4>Mechanical force</h4>
+    <p>Pulling forces from the APC (≈10 pN) lengthen the lifetime of agonist TCR–pMHC bonds ("catch bonds") and shorten weak ones, which sharpens discrimination further.</p>
+  </div>
+</div>
+
+<figure>
+<svg viewBox="0 0 800 260" role="img" aria-labelledby="f2t">
+  <title id="f2t">Kinetic segregation: CD45 is excluded from the close-contact zone where TCR engages pMHC</title>
+  <path d="M0 26 H250 C292 26 292 88 334 88 H466 C508 88 508 26 550 26 H800" style="fill:none;stroke:var(--mem-line);stroke-width:18;stroke-linecap:butt"/>
+  <text class="sm" x="12" y="14">APC</text>
+  <rect class="mem" x="0" y="188" width="800" height="18"/>
+  <text class="sm" x="12" y="232">T cell</text>
+  <!-- CD45 left & right -->
+  <rect class="negf" x="112" y="44" width="20" height="144" rx="10"/>
+  <rect class="negf" x="668" y="44" width="20" height="144" rx="10"/>
+  <ellipse class="negf" cx="122" cy="226" rx="26" ry="14"/>
+  <ellipse class="negf" cx="678" cy="226" rx="26" ry="14"/>
+  <text class="xs mid t-neg" x="122" y="230" style="fill:var(--neg)">PTP</text>
+  <text class="xs mid t-neg" x="678" y="230" style="fill:var(--neg)">PTP</text>
+  <text class="sm" x="140" y="70">CD45</text>
+  <text class="xs" x="140" y="84">large ectodomain</text>
+  <text class="sm end" x="660" y="70">CD45</text>
+  <!-- TCR-pMHC pairs -->
+  <g>
+    <rect class="node" x="350" y="96" width="34" height="38" rx="8"/><ellipse class="pep" cx="367" cy="136" rx="17" ry="4"/>
+    <rect class="node" x="352" y="141" width="30" height="47" rx="8"/>
+    <rect class="node" x="420" y="96" width="34" height="38" rx="8"/><ellipse class="pep" cx="437" cy="136" rx="17" ry="4"/>
+    <rect class="node" x="422" y="141" width="30" height="47" rx="8"/>
+  </g>
+  <rect class="itam" x="361" y="208" width="12" height="16" rx="2"/>
+  <rect class="itam" x="431" y="208" width="12" height="16" rx="2"/>
+  <ellipse class="kin" cx="400" cy="242" rx="26" ry="13"/>
+  <text class="xs mid" x="400" y="246" style="fill:var(--kin);font-weight:700">Lck</text>
+  <path class="arr-k" d="M382 236 L372 226"/><path class="arr-k" d="M418 236 L428 226"/>
+  <!-- measurements -->
+  <path class="link" d="M490 98 V186" marker-start="url(#m-ink)" marker-end="url(#m-ink)"/>
+  <text class="sm" x="497" y="146">≈ 14 nm</text>
+  <path class="link" d="M60 36 V186" marker-start="url(#m-ink)" marker-end="url(#m-ink)"/>
+  <text class="sm" x="66" y="116">≈ 40 nm</text>
+</svg>
+<figcaption><b>Figure 2.</b> Kinetic segregation. The close contact around engaged TCRs keeps CD45 out, so Lck's phosphorylation of the ITAMs outpaces dephosphorylation.</figcaption>
+</figure>
+
+<h3>Lck is itself tightly regulated</h3>
+<div class="tablewrap"><table>
+  <tr><th>Site</th><th>Effect</th><th>Writer / eraser</th></tr>
+  <tr><td><b>Y505</b> (C-terminal)</td><td>Inhibitory: binds Lck's own SH2 domain and folds the kinase into a closed, inactive form</td><td>Phosphorylated by <b>Csk</b> (recruited to rafts by PAG/Cbp); removed by <b>CD45</b></td></tr>
+  <tr><td><b>Y394</b> (activation loop)</td><td>Activating: stabilises the active conformation</td><td>Trans-autophosphorylation; removed by <b>PTPN22</b>, SHP-1, and CD45</td></tr>
+  <tr><td><b>S59</b></td><td>ERK phosphorylates it, which blocks SHP-1 binding (a positive feedback that protects strong signals)</td><td>ERK1/2</td></tr>
+</table></div>
+<p>CD45 is therefore both a brake (it removes pY394 and ITAM phosphates) and a requirement (it removes inhibitory pY505 and keeps a pool of Lck ready to fire). CD45-deficient T cells cannot signal through the TCR. In resting T cells about 40% of Lck is already active, and triggering mainly changes <em>where</em> that activity is.</p>
+
+<!-- ============================================================ -->
+<h2 id="zap">3 · ZAP-70 and the LAT signalosome</h2>
+<p><span class="step">Seconds 5–30</span></p>
+<p><b>ZAP-70</b> (ζ-chain-associated protein of 70 kDa, a Syk-family kinase) uses its <b>tandem SH2 domains</b> to bind an ITAM only when <em>both</em> tyrosines are phosphorylated. Docking releases its autoinhibition. Lck then phosphorylates ZAP-70 on <b>Y315/Y319</b> (interdomain B, which keeps it open) and <b>Y493</b> (activation loop, which switches the kinase on). Active ZAP-70 has two key substrates, both of them scaffolds:</p>
+<ul>
+  <li><b>LAT</b> (linker for activation of T cells): a palmitoylated transmembrane adaptor with no enzymatic activity, carrying four critical tyrosines: <b>Y132</b> (docks PLCγ1), <b>Y171, Y191, Y226</b> (dock Grb2 and Gads).</li>
+  <li><b>SLP-76</b>: a cytosolic adaptor brought to LAT by Gads. Its N-terminal phosphotyrosines (Y113, Y128, Y145) recruit <b>Vav1</b>, <b>Nck</b> and the Tec kinase <b>ITK</b>, and its SH2 domain binds <b>ADAP</b>.</li>
+</ul>
+<p>Multivalent links between LAT, Grb2, SOS, Gads and SLP-76 drive <b>liquid–liquid phase separation</b> into micron-scale <em>LAT condensates</em>. Condensates concentrate kinases, exclude CD45, and lengthen how long Ras-GEFs stay at the membrane, which amplifies the signal.</p>
+
+<figure>
+<svg viewBox="0 0 960 520" role="img" aria-labelledby="f3t">
+  <title id="f3t">Proximal signalling: Lck, ZAP-70, LAT and SLP-76 assemble the signalosome</title>
+  <rect class="mem" x="0" y="50" width="960" height="40"/>
+  <text class="sm end" x="950" y="75">plasma membrane</text>
+  <!-- TCR -->
+  <rect class="node" x="60" y="8" width="80" height="82" rx="10"/>
+  <text class="b mid" x="100" y="34">TCR–CD3</text>
+  <path class="tail" d="M100 90V212"/>
+  <circle class="phos" cx="100" cy="128" r="8"/><text class="phos-t" x="100" y="131">P</text>
+  <circle class="phos" cx="100" cy="168" r="8"/><text class="phos-t" x="100" y="171">P</text>
+  <text class="xs mid" x="100" y="228">pITAM</text>
+  <!-- Lck -->
+  <path class="link" d="M45 132 l-5 -8 l8 -8 l-8 -8 l8 -8 l-3 -10"/>
+  <ellipse class="kin" cx="45" cy="150" rx="34" ry="19"/>
+  <text class="b mid t-kin" x="45" y="155">Lck</text>
+  <path class="arr-k" d="M70 138 L90 130"/>
+  <!-- ZAP-70 -->
+  <rect class="kin" x="112" y="150" width="112" height="46" rx="10"/>
+  <text class="b mid t-kin" x="168" y="170">ZAP-70</text>
+  <text class="xs mid" x="168" y="186">SH2·SH2 on pITAM</text>
+  <path class="arr-k" d="M40 170 Q 50 240 128 200"/>
+  <text class="xs" x="14" y="258">Lck → ZAP-70</text>
+  <text class="xs" x="14" y="271">pY319 · pY493</text>
+  <!-- Ras & RasGRP1 -->
+  <path class="link" d="M345 92 V100"/>
+  <ellipse class="mk" cx="345" cy="110" rx="34" ry="16"/>
+  <text class="b mid t-mk" x="345" y="115">Ras</text>
+  <rect class="mk" x="214" y="98" width="82" height="26" rx="6"/>
+  <text class="mid" x="255" y="115" style="font-size:12px">RasGRP1</text>
+  <path class="arr-mk" d="M296 111 L309 111"/>
+  <!-- PLCg1 + PIP2 -->
+  <text class="sm mid" x="470" y="75" style="fill:var(--ink)">PIP₂ → DAG + IP₃</text>
+  <rect class="ca" x="400" y="112" width="140" height="36" rx="8"/>
+  <text class="b mid t-ca" x="470" y="135">PLCγ1</text>
+  <path class="arr-ca" d="M470 112 V93"/>
+  <rect class="ca" x="240" y="150" width="70" height="26" rx="13"/>
+  <text class="mid" x="275" y="167" style="font-size:12px">IP₃ → ER</text>
+  <path class="arr-ca" d="M400 140 L312 162"/>
+  <!-- LAT -->
+  <rect x="552" y="50" width="16" height="40" rx="3" style="fill:var(--line-strong)"/>
+  <text class="b" x="576" y="68">LAT</text>
+  <text class="xs" x="576" y="82">palmitoylated</text>
+  <path class="tail" d="M560 90V318"/>
+  <circle class="phos" cx="560" cy="130" r="8"/><text class="phos-t" x="560" y="133">P</text>
+  <circle class="phos" cx="560" cy="190" r="8"/><text class="phos-t" x="560" y="193">P</text>
+  <circle class="phos" cx="560" cy="250" r="8"/><text class="phos-t" x="560" y="253">P</text>
+  <circle class="phos" cx="560" cy="310" r="8"/><text class="phos-t" x="560" y="313">P</text>
+  <text class="xs" x="572" y="134">Y132</text>
+  <text class="xs" x="572" y="194">Y171</text>
+  <text class="xs" x="572" y="254">Y191</text>
+  <text class="xs" x="572" y="326">Y226</text>
+  <path class="link" d="M540 130 H552"/>
+  <!-- Grb2-SOS -->
+  <rect class="mk" x="470" y="295" width="70" height="30" rx="8"/>
+  <text class="mid" x="505" y="315">Grb2</text>
+  <rect class="mk" x="360" y="295" width="100" height="30" rx="8"/>
+  <text class="mid" x="410" y="315">SOS1</text>
+  <path class="link" d="M540 310 H552"/><path class="link" d="M460 310 H470"/>
+  <path class="arr-mk" d="M392 295 L352 128"/>
+  <!-- Gads / SLP-76 -->
+  <rect class="node" x="610" y="205" width="80" height="30" rx="8"/>
+  <text class="mid" x="650" y="225">Gads</text>
+  <path class="link" d="M568 190 L610 214"/><path class="link" d="M568 250 L610 228"/>
+  <rect class="node" x="610" y="270" width="160" height="42" rx="10" style="stroke-width:2"/>
+  <text class="b mid" x="690" y="290">SLP-76</text>
+  <text class="xs mid" x="690" y="304">scaffold · pY113/128/145</text>
+  <path class="link" d="M650 235 V270"/>
+  <rect class="kin" x="800" y="234" width="100" height="28" rx="8"/><text class="mid" x="850" y="253">ITK</text>
+  <rect class="node" x="800" y="276" width="100" height="28" rx="8"/><text class="mid" x="850" y="295">Vav1</text>
+  <rect class="node" x="800" y="318" width="100" height="28" rx="8"/><text class="mid" x="850" y="337">Nck</text>
+  <rect class="node" x="640" y="346" width="100" height="28" rx="8"/><text class="mid" x="690" y="365">ADAP</text>
+  <path class="link" d="M770 284 L800 248"/><path class="link" d="M770 290 H800"/><path class="link" d="M770 298 L800 332"/>
+  <path class="link" d="M690 312 V346"/>
+  <!-- ITK -> PLCg1 -->
+  <path class="arr-k" d="M850 234 Q 700 90 534 112"/>
+  <text class="xs" x="740" y="172" style="fill:var(--kin)">ITK phosphorylates PLCγ1 (Y783)</text>
+  <!-- ZAP -> LAT, SLP-76 -->
+  <path class="arr-k dash" d="M224 186 Q 380 262 549 252"/>
+  <path class="arr-k dash" d="M200 196 Q 400 440 606 302"/>
+  <text class="xs" x="250" y="384" style="fill:var(--kin)">ZAP-70 phosphorylates LAT and SLP-76</text>
+  <!-- outputs -->
+  <text class="b" x="14" y="420">Outputs</text>
+  <rect class="ca" x="14" y="432" width="220" height="32" rx="16"/><text class="mid" x="124" y="453">IP₃ → Ca²⁺ → NFAT</text>
+  <rect class="nf" x="250" y="432" width="220" height="32" rx="16"/><text class="mid" x="360" y="453">DAG → PKCθ → NF-κB</text>
+  <rect class="mk" x="486" y="432" width="220" height="32" rx="16"/><text class="mid" x="596" y="453">Ras → ERK/JNK → AP-1</text>
+  <rect class="node" x="722" y="432" width="224" height="32" rx="16"/><text class="mid" x="834" y="453">Vav1 · ADAP → actin, LFA-1</text>
+  <path class="arr" d="M850 346 L850 428"/><path class="arr" d="M740 370 Q 790 400 800 428"/>
+</svg>
+<figcaption><b>Figure 3.</b> The proximal signalosome. LAT acts as a docking platform: each phosphotyrosine recruits a different effector module. PLCγ1 needs <em>both</em> LAT binding and ITK phosphorylation (Y783) to become active.</figcaption>
+</figure>
+
+<div class="callout"><b>Where the branches start:</b> PLCγ1 cleaves the membrane lipid PIP₂ into two second messengers. <b>IP₃</b> is soluble and opens calcium stores. <b>DAG</b> stays in the membrane and recruits C1-domain proteins (PKCθ, RasGRP1). From here on, the cascade splits.</div>
+
+<!-- ============================================================ -->
+<h2 id="branches">4 · Three branches to the nucleus</h2>
+<p>Click a branch to highlight it.</p>
+<div class="legend" id="branchLegend">
+  <button type="button" data-b="all" aria-pressed="true">All</button>
+  <button type="button" data-b="ca"><span class="chip ca">Ca²⁺ / NFAT</span></button>
+  <button type="button" data-b="nf"><span class="chip nf">PKCθ / NF-κB</span></button>
+  <button type="button" data-b="mk"><span class="chip mk">Ras / MAPK / AP-1</span></button>
+</div>
+<figure>
+<svg id="mapSvg" viewBox="0 0 960 830" role="img" aria-labelledby="f4t">
+  <title id="f4t">Pathway map from PLCγ1 to NFAT, NF-κB and AP-1</title>
+  <rect class="ca" x="340" y="14" width="280" height="46" rx="10" style="fill:var(--surface-2);stroke:var(--line-strong)"/>
+  <text class="b mid" x="480" y="34">PLCγ1 hydrolyses PIP₂</text>
+  <text class="sm mid" x="480" y="50">LAT-bound · ITK-phosphorylated</text>
+
+  <g data-branch="ca">
+    <path class="arr-ca" d="M400 60 L190 94"/>
+    <rect class="ca" x="50" y="96" width="240" height="46" rx="10"/>
+    <text class="b mid" x="170" y="116">IP₃</text><text class="sm mid" x="170" y="132">soluble, diffuses to the ER</text>
+    <path class="arr-ca" d="M170 142 V174"/>
+    <rect class="ca" x="50" y="176" width="240" height="46" rx="10"/>
+    <text class="b mid" x="170" y="196">IP₃ receptor opens</text><text class="sm mid" x="170" y="212">ER Ca²⁺ store empties</text>
+    <path class="arr-ca" d="M170 222 V244"/>
+    <rect class="ca" x="50" y="246" width="240" height="46" rx="10"/>
+    <text class="b mid" x="170" y="266">STIM1 senses depletion</text><text class="sm mid" x="170" y="282">oligomerises at ER–PM junctions</text>
+    <path class="arr-ca" d="M170 292 V314"/>
+    <rect class="ca" x="50" y="316" width="240" height="46" rx="10"/>
+    <text class="b mid" x="170" y="336">Orai1 (CRAC) opens</text><text class="sm mid" x="170" y="352">store-operated Ca²⁺ entry</text>
+    <path class="arr-ca" d="M170 362 V384"/>
+    <rect class="ca" x="50" y="386" width="240" height="46" rx="10"/>
+    <text class="b mid" x="170" y="406">Ca²⁺ · calmodulin</text><text class="sm mid" x="170" y="422">[Ca²⁺]ᵢ 0.1 → ~1 µM, sustained</text>
+    <path class="arr-ca" d="M170 432 V454"/>
+    <rect class="ca" x="50" y="456" width="240" height="46" rx="10"/>
+    <text class="b mid" x="170" y="476">Calcineurin (PP2B)</text><text class="sm mid" x="170" y="492">dephosphorylates NFAT</text>
+    <path class="arr-ca" d="M170 502 V524"/>
+    <rect class="ca" x="50" y="526" width="240" height="46" rx="10"/>
+    <text class="b mid" x="170" y="546">NFAT translocates</text><text class="sm mid" x="170" y="562">NLS exposed · nuclear import</text>
+    <path class="arr-ca" d="M170 572 V634"/>
+    <rect class="ca" x="110" y="636" width="120" height="30" rx="15"/>
+    <text class="b mid" x="170" y="656">NFAT</text>
+    <path class="arr-ca" d="M200 666 L320 718"/>
+  </g>
+
+  <path class="arr" d="M540 60 L620 94"/>
+  <rect x="515" y="96" width="240" height="46" rx="10" style="fill:var(--surface-2);stroke:var(--line-strong);stroke-width:1.2"/>
+  <text class="b mid" x="635" y="116">DAG</text><text class="sm mid" x="635" y="132">stays in the inner leaflet</text>
+
+  <g data-branch="nf">
+    <path class="arr-nf" d="M580 142 L500 174"/>
+    <rect class="nf" x="360" y="176" width="240" height="46" rx="10"/>
+    <text class="b mid" x="480" y="196">PKCθ</text><text class="sm mid" x="480" y="212">DAG + PDK1 (from CD28)</text>
+    <path class="arr-nf" d="M480 222 V244"/>
+    <rect class="nf" x="360" y="246" width="240" height="46" rx="10"/>
+    <text class="b mid" x="480" y="266">CARMA1 (CARD11)</text><text class="sm mid" x="480" y="282">phosphorylated linker unfolds</text>
+    <path class="arr-nf" d="M480 292 V314"/>
+    <rect class="nf" x="360" y="316" width="240" height="46" rx="10"/>
+    <text class="b mid" x="480" y="336">CBM complex</text><text class="sm mid" x="480" y="352">CARMA1 · BCL10 · MALT1</text>
+    <path class="arr-nf" d="M480 362 V384"/>
+    <rect class="nf" x="360" y="386" width="240" height="46" rx="10"/>
+    <text class="b mid" x="480" y="406">TRAF6 → TAK1</text><text class="sm mid" x="480" y="422">K63-linked ubiquitin scaffolds</text>
+    <path class="arr-nf" d="M480 432 V454"/>
+    <rect class="nf" x="360" y="456" width="240" height="46" rx="10"/>
+    <text class="b mid" x="480" y="476">IKK complex</text><text class="sm mid" x="480" y="492">IKKα · IKKβ · NEMO</text>
+    <path class="arr-nf" d="M480 502 V524"/>
+    <rect class="nf" x="360" y="526" width="240" height="46" rx="10"/>
+    <text class="b mid" x="480" y="546">IκBα degraded</text><text class="sm mid" x="480" y="562">NF-κB (p50·RelA, c-Rel) freed</text>
+    <path class="arr-nf" d="M480 572 V634"/>
+    <rect class="nf" x="420" y="636" width="120" height="30" rx="15"/>
+    <text class="b mid" x="480" y="656">NF-κB</text>
+    <path class="arr-nf" d="M480 666 V716"/>
+  </g>
+
+  <g data-branch="mk">
+    <path class="arr-mk" d="M690 142 L770 174"/>
+    <rect class="mk" x="670" y="176" width="240" height="46" rx="10"/>
+    <text class="b mid" x="790" y="196">RasGRP1 · Grb2–SOS</text><text class="sm mid" x="790" y="212">Ras GEFs (DAG / LAT pY)</text>
+    <path class="arr-mk" d="M790 222 V244"/>
+    <rect class="mk" x="670" y="246" width="240" height="46" rx="10"/>
+    <text class="b mid" x="790" y="266">Ras-GTP</text><text class="sm mid" x="790" y="282">SOS allosteric positive feedback</text>
+    <path class="arr-mk" d="M790 292 V314"/>
+    <rect class="mk" x="670" y="316" width="240" height="46" rx="10"/>
+    <text class="b mid" x="790" y="336">Raf-1 → MEK1/2</text><text class="sm mid" x="790" y="352">kinase relay</text>
+    <path class="arr-mk" d="M790 362 V384"/>
+    <rect class="mk" x="670" y="386" width="240" height="46" rx="10"/>
+    <text class="b mid" x="790" y="406">ERK1/2</text><text class="sm mid" x="790" y="422">→ Elk-1 → c-Fos transcription</text>
+    <rect class="mk" x="670" y="456" width="240" height="46" rx="10" style="stroke-dasharray:5 4"/>
+    <text class="b mid" x="790" y="476">JNK (parallel arm)</text><text class="sm mid" x="790" y="492">Vav1 → Rac → MKK7 → c-Jun</text>
+    <path class="arr-mk" d="M910 409 C 945 409, 945 549, 912 549"/>
+    <path class="arr-mk" d="M790 502 V524"/>
+    <rect class="mk" x="670" y="526" width="240" height="46" rx="10"/>
+    <text class="b mid" x="790" y="546">AP-1 (Fos · Jun)</text><text class="sm mid" x="790" y="562">new c-Fos protein + p-c-Jun</text>
+    <path class="arr-mk" d="M790 572 V634"/>
+    <rect class="mk" x="730" y="636" width="120" height="30" rx="15"/>
+    <text class="b mid" x="790" y="656">AP-1</text>
+    <path class="arr-mk" d="M760 666 L640 718"/>
+  </g>
+
+  <!-- crosstalk -->
+  <path class="arr dash" d="M600 199 L668 199"/>
+  <text class="xs mid" x="634" y="190">PKCθ→</text>
+  <text class="xs mid" x="634" y="214">RasGRP1</text>
+
+  <!-- nucleus -->
+  <rect class="nucleus" x="20" y="600" width="920" height="215" rx="28" style="fill:none"/>
+  <text class="b" x="40" y="626" style="fill:var(--muted)">Nucleus</text>
+  <rect class="node" x="250" y="720" width="460" height="56" rx="12" style="stroke-width:2"/>
+  <text class="b mid" x="480" y="743">IL-2 · CD25 (IL-2Rα) · CD69 · IFN-γ · Bcl-xL …</text>
+  <text class="sm mid" x="480" y="762">NFAT and AP-1 bind cooperatively; NF-κB adds the CD28-dependent boost</text>
+  <text class="xs mid" x="480" y="802">NFAT without AP-1 (no costimulation) → anergy / exhaustion programme (Egr2, Cbl-b, DGKα)</text>
+</svg>
+<figcaption><b>Figure 4.</b> The three main transcriptional arms. Each is needed for full IL-2 induction, and they converge on composite DNA elements (see <a href="#il2">section 9</a>). Dashed arrows show cross-talk or parallel arms.</figcaption>
+</figure>
+
+<!-- ============================================================ -->
+<h2 id="calcium">5 · Calcium and NFAT in detail</h2>
+<p><span class="step">Seconds 10 → minutes</span></p>
+<p>IP₃ opens <b>IP₃ receptors</b> on the endoplasmic reticulum and releases its Ca²⁺ store. This transient is too small and short to activate NFAT. The decisive step is <b>store-operated Ca²⁺ entry (SOCE)</b>: as ER Ca²⁺ drops, the luminal EF-hand of <b>STIM1</b> loses its Ca²⁺. STIM1 then oligomerises, moves to ER–plasma-membrane junctions, and gates <b>Orai1</b> hexamers, the CRAC channels. Influx through Orai1 holds cytosolic Ca²⁺ high for as long as the TCR keeps signalling. Potassium channels (Kv1.3, KCa3.1) keep the membrane hyperpolarised so that Ca²⁺ keeps flowing in.</p>
+<figure>
+<svg viewBox="0 0 900 380" role="img" aria-labelledby="f5t">
+  <title id="f5t">IP3, STIM1, Orai1, calcineurin and NFAT</title>
+  <text class="sm" x="20" y="14">extracellular Ca²⁺ ≈ 1–2 mM</text>
+  <rect class="mem" x="0" y="22" width="900" height="34"/>
+  <!-- Orai -->
+  <rect class="ca" x="350" y="18" width="13" height="42" rx="3"/>
+  <rect class="ca" x="366" y="18" width="13" height="42" rx="3"/>
+  <rect class="ca" x="382" y="18" width="13" height="42" rx="3"/>
+  <text class="b" x="402" y="44">Orai1</text>
+  <path class="arr-ca" d="M372 0 V100"/>
+  <circle class="ion" cx="372" cy="76" r="4"/><circle class="ion" cx="372" cy="90" r="4"/>
+  <!-- STIM -->
+  <path class="tail" d="M352 180 C 352 130, 358 100, 358 66" style="stroke:var(--ca);stroke-width:3"/>
+  <path class="tail" d="M392 180 C 392 130, 388 100, 388 66" style="stroke:var(--ca);stroke-width:3"/>
+  <text class="b" x="402" y="130">STIM1</text>
+  <text class="xs" x="402" y="144">ER Ca²⁺ sensor, gates Orai1</text>
+  <!-- ER -->
+  <rect class="er" x="60" y="180" width="460" height="150" rx="60"/>
+  <text class="b mid" x="290" y="280" style="fill:var(--muted)">Endoplasmic reticulum</text>
+  <text class="sm mid" x="290" y="298">Ca²⁺ store ≈ 0.5 mM → depleted</text>
+  <!-- IP3R -->
+  <rect class="ca" x="146" y="170" width="11" height="24" rx="2"/>
+  <rect class="ca" x="163" y="170" width="11" height="24" rx="2"/>
+  <path class="arr-ca" d="M160 168 V112"/>
+  <circle class="ion" cx="160" cy="146" r="4"/><circle class="ion" cx="160" cy="128" r="4"/>
+  <text class="sm" x="180" y="190">IP₃R</text>
+  <rect class="ca" x="40" y="120" width="56" height="24" rx="12"/>
+  <text class="mid" x="68" y="137" style="font-size:12px">IP₃</text>
+  <path class="arr-ca" d="M96 140 L142 174"/>
+  <rect class="node" x="236" y="172" width="58" height="20" rx="4"/>
+  <text class="xs mid" x="265" y="186" style="fill:var(--ink)">SERCA</text>
+  <text class="xs mid" x="265" y="210">refills ER</text>
+  <text class="sm" x="176" y="96">cytosolic [Ca²⁺] 100 nM → ~1 µM</text>
+  <!-- calmodulin etc -->
+  <path class="arr-ca" d="M420 90 H576"/>
+  <text class="sm mid" x="498" y="82">Ca²⁺</text>
+  <rect class="ca" x="580" y="70" width="150" height="40" rx="10"/>
+  <text class="b mid" x="655" y="95">Ca²⁺–calmodulin</text>
+  <path class="arr-ca" d="M655 110 V138"/>
+  <rect class="ca" x="580" y="140" width="150" height="44" rx="10"/>
+  <text class="b mid" x="655" y="160">Calcineurin</text>
+  <text class="xs mid" x="655" y="175">CnA catalytic · CnB regulatory</text>
+  <path d="M600 196 L640 196" style="stroke:var(--neg);stroke-width:2"/>
+  <path class="arr-neg" d="M620 230 V188"/>
+  <text class="xs mid t-neg" x="620" y="244" style="fill:var(--neg)">cyclosporin A · tacrolimus</text>
+  <rect class="node" x="760" y="70" width="128" height="44" rx="10"/>
+  <text class="b mid" x="824" y="90">NFAT–P</text>
+  <text class="xs mid" x="824" y="105">cytoplasmic, inactive</text>
+  <path class="arr-ca" d="M824 114 V158"/>
+  <path class="arr-ca dash" d="M730 160 L818 138"/>
+  <text class="xs" x="742" y="168" style="fill:var(--ca)">removes ~13 phosphates</text>
+  <rect class="ca" x="760" y="180" width="128" height="40" rx="10"/>
+  <text class="b mid" x="824" y="205">NFAT</text>
+  <path class="arr-ca" d="M824 220 V272"/>
+  <!-- nucleus -->
+  <rect class="nucleus" x="600" y="262" width="290" height="108" rx="30"/>
+  <text class="sm mid" x="745" y="296" style="fill:var(--ink)">NFAT pairs with AP-1 on target genes</text>
+  <path class="arr dash" d="M705 262 V228"/>
+  <text class="xs mid" x="745" y="330">GSK3 · CK1 · DYRK rephosphorylate</text>
+  <text class="xs mid" x="745" y="344">→ export when Ca²⁺ falls</text>
+</svg>
+<figcaption><b>Figure 5.</b> Calcium module. NFAT works as a <em>sustained-signal detector</em>: once Ca²⁺ drops, nuclear kinases phosphorylate it again within minutes and it is exported. Loss-of-function mutations in ORAI1 or STIM1 cause severe combined immunodeficiency (CRAC channelopathy).</figcaption>
+</figure>
+
+<!-- ============================================================ -->
+<h2 id="nfkb">6 · PKCθ and NF-κB</h2>
+<p>DAG and PDK1 (activated downstream of CD28) recruit <b>PKCθ</b>, the only PKC isoform that collects in the centre of the synapse. PKCθ phosphorylates the linker of <b>CARMA1</b>, which releases its autoinhibition. CARMA1 then nucleates filaments of <b>BCL10</b> and <b>MALT1</b> (the <b>CBM complex</b>). MALT1 recruits the E3 ligase <b>TRAF6</b>, which builds K63-linked polyubiquitin chains. Those chains bring together <b>TAK1</b> (via TAB2/3) and the <b>IKK</b> complex (via NEMO). TAK1 phosphorylates IKKβ (S177/S181), and IKKβ phosphorylates <b>IκBα</b> on S32/S36. Phosphorylated IκBα is ubiquitinated by β-TrCP and destroyed by the proteasome, which frees NF-κB dimers (p50·RelA, p50·c-Rel) to enter the nucleus.</p>
+<p>MALT1 is also a <b>paracaspase</b> (protease). It cleaves negative regulators such as A20, CYLD, RelB and Regnase-1, which stabilises the signal and the resulting mRNAs.</p>
+
+<!-- ============================================================ -->
+<h2 id="mapk">7 · Ras, MAPK and AP-1</h2>
+<p>Ras is activated by two GEFs: <b>RasGRP1</b>, which needs DAG and is further activated by PKCθ, and <b>SOS1</b>, which is carried to LAT by Grb2. Ras-GTP binding to SOS's allosteric pocket increases SOS activity many-fold. This positive feedback turns graded RasGRP1 input into a <b>digital, all-or-none ERK response</b> and helps explain sharp ligand thresholds. Ras-GTP → Raf-1 → MEK1/2 → <b>ERK1/2</b>. ERK phosphorylates Elk-1 and induces <b>c-Fos</b>. In parallel, Vav1 → Rac1 → MKK4/7 → <b>JNK</b> phosphorylates <b>c-Jun</b>, and p38 joins in. Fos–Jun heterodimers form <b>AP-1</b>. Because c-Fos must first be made, AP-1 lags NFAT and NF-κB by tens of minutes.</p>
+
+<!-- ============================================================ -->
+<h2 id="cd28">8 · CD28 costimulation (signal 2)</h2>
+<p>TCR engagement alone (signal 1) is not enough for a naïve T cell. <b>CD28</b> binding to <b>B7-1/B7-2</b> (CD80/CD86) on activated APCs supplies signal 2:</p>
+<div class="grid2">
+  <div class="card">
+    <h4>Motifs in the CD28 tail</h4>
+    <ul>
+      <li><span class="mono">YMNM</span> → PI3K (p85) and Grb2/Gads</li>
+      <li><span class="mono">PRRP</span> → ITK</li>
+      <li><span class="mono">PYAP</span> → Lck, Grb2, Filamin A (moves PKCθ to the synapse centre)</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>What it adds</h4>
+    <ul>
+      <li>PI3K → PIP₃ → PDK1/<b>Akt</b> → mTORC1: glucose uptake, glycolysis, growth</li>
+      <li>Stronger PKCθ → NF-κB and AP-1 activation</li>
+      <li>Stabilises IL-2 mRNA (3′ UTR AU-rich elements)</li>
+      <li>Up-regulates Bcl-xL (survival)</li>
+    </ul>
+  </div>
+</div>
+<div class="callout neg"><b>Anergy:</b> TCR signalling without CD28 produces Ca²⁺/NFAT but little AP-1. NFAT on its own (as homodimers or with other partners) switches on a tolerance programme (Egr2/3, Cbl-b, DGKα, GRAIL) and the cell becomes unresponsive. This is a built-in safeguard against responding to self-antigen on resting APCs.</div>
+
+<!-- ============================================================ -->
+<h2 id="il2">9 · Integration at the IL-2 promoter</h2>
+<p>The ~300 bp IL-2 enhancer/promoter works like an AND gate. It holds composite sites that are only occupied when all three pathways are active, so IL-2 is made only after a strong, costimulated, sustained signal.</p>
+<figure>
+<svg viewBox="0 60 900 150" role="img" aria-labelledby="f6t">
+  <title id="f6t">Schematic of the human IL-2 promoter with NFAT, AP-1, NF-κB and Oct-1 sites</title>
+  <path d="M30 120 H850" style="stroke:var(--ink);stroke-width:3"/>
+  <!-- ARRE-2 -->
+  <rect class="ca" x="140" y="106" width="36" height="28" rx="4"/><rect class="mk" x="176" y="106" width="36" height="28" rx="4"/>
+  <text class="b mid t-ca" x="158" y="96">NFAT</text><text class="b mid t-mk" x="194" y="96">AP-1</text>
+  <text class="xs mid" x="176" y="154">ARRE-2 · −280</text>
+  <!-- NF-kB -->
+  <rect class="nf" x="318" y="106" width="44" height="28" rx="4"/>
+  <text class="b mid t-nf" x="340" y="96">NF-κB</text>
+  <text class="xs mid" x="340" y="154">−200</text>
+  <!-- CD28RE -->
+  <rect class="nf" x="424" y="106" width="36" height="28" rx="4"/><rect class="mk" x="460" y="106" width="36" height="28" rx="4"/>
+  <text class="b mid t-nf" x="442" y="96">c-Rel</text><text class="b mid t-mk" x="478" y="96">AP-1</text>
+  <text class="xs mid" x="460" y="154">CD28RE · −160</text>
+  <!-- ARRE-1 -->
+  <rect class="node" x="600" y="106" width="36" height="28" rx="4"/><rect class="mk" x="636" y="106" width="36" height="28" rx="4"/>
+  <text class="b mid" x="618" y="96">Oct-1</text><text class="b mid t-mk" x="654" y="96">AP-1</text>
+  <text class="xs mid" x="636" y="154">ARRE-1 · −80</text>
+  <!-- TATA, TSS -->
+  <rect class="node" x="744" y="110" width="30" height="20" rx="3"/>
+  <text class="xs mid" x="759" y="154">TATA</text>
+  <path d="M820 120 V84 H846" style="stroke:var(--ink);stroke-width:2;fill:none" marker-end="url(#m-ink)"/>
+  <text class="sm" x="812" y="76">+1 IL2</text>
+  <text class="xs" x="30" y="196">Positions approximate (bp upstream of the transcription start). NFAT:AP-1 composite sites bind cooperatively. NFAT and AP-1 contact each other on the DNA.</text>
+</svg>
+<figcaption><b>Figure 6.</b> Promoter logic. Missing Ca²⁺ (no NFAT), missing PKCθ (no NF-κB) or missing costimulation (weak AP-1/NF-κB) each strongly reduces IL-2 transcription.</figcaption>
+</figure>
+<p>Secreted IL-2 then signals back through the high-affinity <b>IL-2Rαβγ</b> (CD25 is itself an NFAT/NF-κB target) via JAK1/JAK3–STAT5. This drives clonal expansion over the following days.</p>
+
+<!-- ============================================================ -->
+<h2 id="synapse">10 · Cytoskeleton and the immunological synapse</h2>
+<div class="grid2">
+<figure style="margin:0">
+<svg viewBox="0 0 360 360" role="img" aria-labelledby="f7t">
+  <title id="f7t">Bull's-eye organisation of the immunological synapse</title>
+  <circle cx="180" cy="180" r="170" style="fill:var(--neg-bg);stroke:var(--neg);stroke-width:1.5"/>
+  <circle cx="180" cy="180" r="115" style="fill:var(--mk-bg);stroke:var(--mk);stroke-width:1.5"/>
+  <circle cx="180" cy="180" r="55" style="fill:var(--kin-bg);stroke:var(--kin);stroke-width:1.5"/>
+  <text class="b mid" x="180" y="176">cSMAC</text>
+  <text class="xs mid" x="180" y="192" style="fill:var(--ink)">TCR · CD28 · PKCθ</text>
+  <text class="b mid" x="180" y="88">pSMAC</text>
+  <text class="xs mid" x="180" y="102" style="fill:var(--ink)">LFA-1 : ICAM-1 · talin</text>
+  <text class="b mid" x="180" y="34">dSMAC</text>
+  <text class="xs mid" x="180" y="48" style="fill:var(--ink)">CD45 · CD43 · F-actin ring</text>
+  <g style="fill:var(--itam)">
+    <circle cx="60" cy="240" r="6"/><circle cx="300" cy="240" r="6"/><circle cx="80" cy="110" r="6"/><circle cx="285" cy="120" r="6"/>
+  </g>
+  <path class="arr" d="M66 236 L120 214"/><path class="arr" d="M294 236 L240 214"/>
+  <text class="xs mid" x="180" y="300" style="fill:var(--ink)">TCR microclusters flow inward</text>
+</svg>
+</figure>
+<div>
+<p>Signalling reorganises the T cell's contact face within minutes:</p>
+<ul>
+  <li><b>Vav1</b> (a GEF for Rac/Cdc42) → WASP / WAVE2 → <b>Arp2/3</b> branched actin builds the lamellipodial ring that spreads the cell over the APC.</li>
+  <li><b>ADAP–SKAP55</b> + RIAM → <b>Rap1</b> → talin and kindlin activate the integrin <b>LFA-1</b> from the inside ("inside-out" signalling), which locks the cell onto ICAM-1.</li>
+  <li><b>Nck</b> links SLP-76 to WASP; it also binds CD3ε directly.</li>
+  <li>The <b>microtubule-organising centre</b> moves toward the synapse, so cytokines and cytotoxic granules are released in the APC's direction.</li>
+</ul>
+<p>Active signalling happens mostly in <b>peripheral microclusters</b>. As they reach the cSMAC, TCRs are dephosphorylated and taken in by ESCRT-dependent vesicles, so the centre is largely where signalling ends and secretion happens.</p>
+</div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="brakes">11 · Brakes: negative regulation</h2>
+<p>Every activating step has a matching inhibitor. Many of these are drug targets or autoimmunity genes.</p>
+<div class="tablewrap"><table>
+  <tr><th>Regulator</th><th>Mechanism</th><th>Target step</th></tr>
+  <tr><td><span class="chip neg">CD45</span> <span class="chip neg">SHP-1</span> <span class="chip neg">PTPN22</span></td><td>Tyrosine phosphatases that remove pY from ITAMs, Lck Y394 and ZAP-70 Y493. The PTPN22 R620W variant is a major risk allele for type 1 diabetes and rheumatoid arthritis</td><td>Triggering</td></tr>
+  <tr><td><span class="chip neg">Csk / PAG</span></td><td>Csk phosphorylates Lck Y505 to keep it closed. PAG holds Csk in lipid rafts and is dephosphorylated on activation, releasing Csk</td><td>Lck</td></tr>
+  <tr><td><span class="chip neg">PD-1</span></td><td>Its ITSM motif recruits <b>SHP-2</b>, which mainly dephosphorylates <b>CD28</b> and also proximal TCR substrates. Induced on activated and exhausted cells</td><td>CD28 / TCR</td></tr>
+  <tr><td><span class="chip neg">CTLA-4</span></td><td>Binds B7 with 10–100× higher affinity than CD28 and pulls B7 off APCs (trans-endocytosis). Critical for Treg function</td><td>Signal 2</td></tr>
+  <tr><td><span class="chip neg">Cbl-b / c-Cbl</span></td><td>E3 ubiquitin ligases that tag ZAP-70, TCR-ζ, PI3K p85 and PLCγ1 for degradation. Cbl-b loss removes the need for CD28</td><td>Many</td></tr>
+  <tr><td><span class="chip neg">DGKα / DGKζ</span></td><td>Turn DAG into phosphatidic acid, which ends RasGRP1 and PKCθ signalling. Highly expressed in anergic cells</td><td>DAG arm</td></tr>
+  <tr><td><span class="chip neg">HPK1 (MAP4K1)</span></td><td>Phosphorylates SLP-76 S376 → 14-3-3 binds → the signalosome breaks up. Being tested as an immuno-oncology target</td><td>SLP-76</td></tr>
+  <tr><td><span class="chip neg">Sts-1/2 (UBASH3)</span></td><td>Phosphatases that dephosphorylate ZAP-70</td><td>ZAP-70</td></tr>
+  <tr><td><span class="chip neg">TCR down-modulation</span></td><td>Engaged TCRs are internalised and degraded (serial triggering means one pMHC engages ~100s of TCRs)</td><td>Receptor</td></tr>
+</table></div>
+
+<!-- ============================================================ -->
+<h2 id="timeline">12 · Timeline</h2>
+<ol class="timeline">
+  <li><span class="t">~1–5 s</span>TCR–pMHC binding; ITAM phosphorylation by Lck; ZAP-70 recruited</li>
+  <li><span class="t">5–30 s</span>LAT/SLP-76 phosphorylated; microclusters and LAT condensates form; PLCγ1 activated</li>
+  <li><span class="t">10–60 s</span>IP₃-driven Ca²⁺ release, then sustained Orai1 influx; cell stops migrating ("stop signal")</li>
+  <li><span class="t">1–5 min</span>ERK phosphorylation peaks; synapse rings (SMACs) form; LFA-1 activated</li>
+  <li><span class="t">5–30 min</span>NFAT and NF-κB in the nucleus; c-Fos transcribed</li>
+  <li><span class="t">1–2 h</span>IL-2 and CD69 mRNA; AP-1 fully assembled</li>
+  <li><span class="t">4–24 h</span>CD25 surface expression; IL-2 secretion; metabolic switch to glycolysis (mTOR)</li>
+  <li><span class="t">24–48 h</span>Commitment to proliferation; first division; effector differentiation begins</li>
+</ol>
+<p>Sustained engagement is required. Signalling must continue for several hours (often through many sequential APC contacts) before a naïve T cell commits to dividing.</p>
+
+<!-- ============================================================ -->
+<h2 id="clinic">13 · Drugs and disease</h2>
+<div class="tablewrap"><table>
+  <tr><th>Agent / condition</th><th>Node</th><th>Effect</th></tr>
+  <tr><td><b>Cyclosporin A</b> (+ cyclophilin), <b>tacrolimus/FK506</b> (+ FKBP12)</td><td><span class="chip ca">Calcineurin</span></td><td>Block NFAT dephosphorylation; transplant immunosuppression</td></tr>
+  <tr><td><b>Sirolimus / everolimus</b> (+ FKBP12)</td><td><span class="chip kin">mTORC1</span></td><td>Blocks IL-2-driven proliferation and metabolic growth</td></tr>
+  <tr><td><b>Abatacept, belatacept</b> (CTLA-4-Ig)</td><td><span class="chip nf">CD28–B7</span></td><td>Block signal 2; rheumatoid arthritis, transplantation</td></tr>
+  <tr><td><b>Anti-PD-1/PD-L1</b> (nivolumab, pembrolizumab…), <b>anti-CTLA-4</b> (ipilimumab)</td><td><span class="chip neg">Brakes</span></td><td>Release inhibition; cancer immunotherapy</td></tr>
+  <tr><td><b>CAR-T cells</b></td><td><span class="chip kin">Whole module</span></td><td>scFv – hinge – TM – <b>CD28 or 4-1BB</b> – <b>CD3ζ</b>: builds signal 1 and 2 into one synthetic receptor</td></tr>
+  <tr><td><b>Dasatinib</b></td><td><span class="chip kin">Lck</span></td><td>Src-family kinase inhibitor; quickly and reversibly shuts down TCR signalling (also used as a CAR-T "off switch")</td></tr>
+  <tr><td>ZAP-70 deficiency</td><td><span class="chip kin">ZAP-70</span></td><td>SCID with absent CD8⁺ T cells and non-functional CD4⁺ T cells</td></tr>
+  <tr><td>ORAI1 / STIM1 deficiency</td><td><span class="chip ca">CRAC</span></td><td>SCID-like immunodeficiency, autoimmunity, myopathy, ectodermal dysplasia</td></tr>
+  <tr><td>CARD11 / MALT1 / BCL10 mutations</td><td><span class="chip nf">CBM</span></td><td>Loss-of-function → combined immunodeficiency. Gain-of-function CARD11 → BENTA disease and lymphomas (ABC-DLBCL)</td></tr>
+</table></div>
+
+<h3>One-paragraph summary</h3>
+<p>Peptide–MHC engagement excludes CD45 and brings co-receptor-bound <b>Lck</b> to the CD3 <b>ITAMs</b>. The doubly phosphorylated ITAMs recruit <b>ZAP-70</b>, which Lck activates. ZAP-70 phosphorylates the scaffolds <b>LAT</b> and <b>SLP-76</b>, which assemble a phase-separated signalosome. There <b>ITK</b> activates <b>PLCγ1</b>, which splits PIP₂ into <b>IP₃</b> (→ ER Ca²⁺ release → STIM1/Orai1 → calcineurin → <b>NFAT</b>) and <b>DAG</b> (→ PKCθ → CBM → IKK → <b>NF-κB</b>; → RasGRP1/SOS → Ras → ERK → <b>AP-1</b>). <b>CD28</b> adds PI3K–Akt and boosts NF-κB and AP-1. All three factors converge on the IL-2 enhancer, and a dense set of phosphatases, ubiquitin ligases and checkpoint receptors keeps the response proportional and self-limiting.</p>
+</main>
+
+<script>
+(function () {
+  // Theme toggle
+  var root = document.documentElement;
+  var btn = document.getElementById('themebtn');
+  try { var saved = localStorage.getItem('tcr-theme'); if (saved) root.setAttribute('data-theme', saved); } catch (e) {}
+  btn.addEventListener('click', function () {
+    var cur = root.getAttribute('data-theme') ||
+      (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    var next = cur === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('tcr-theme', next); } catch (e) {}
+  });
+
+  // Branch highlighting
+  var svg = document.getElementById('mapSvg');
+  var buttons = document.querySelectorAll('#branchLegend button');
+  buttons.forEach(function (b) {
+    b.addEventListener('click', function () {
+      var key = b.getAttribute('data-b');
+      buttons.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      svg.querySelectorAll('g[data-branch]').forEach(function (g) {
+        g.classList.toggle('on', g.getAttribute('data-branch') === key);
+      });
+      svg.classList.toggle('focus', key !== 'all');
+    });
+  });
+})();
+</script>
+</body>
+</html>

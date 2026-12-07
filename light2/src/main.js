@@ -36,14 +36,16 @@ const MODELS = {
   ggx: { id: 4, name: 'GGX (Cook-Torrance)', short: 'GGX' },
 };
 const MODEL_OPTIONS = Object.fromEntries(Object.entries(MODELS).map(([k, m]) => [k, m.name]));
+// Metals: diffuse color is also GGX's F0 (measured reflectance, sRGB); the Phong models get
+// a weak diffuse and a strong, tinted specular. Gold is the model's default material.
+const GOLD = { kd: 0.45, diffuseColor: '#ffd27a', ks: 1.1, specularColor: '#ffe2a0', shininess: 90, ka: 0.1, ambientColor: '#ffd27a', roughness: 0.22, metalness: 1 };
+const COPPER = { kd: 0.45, diffuseColor: '#f7a98a', ks: 1.0, specularColor: '#ffc4a8', shininess: 70, ka: 0.1, ambientColor: '#f7a98a', roughness: 0.3, metalness: 1 };
+
 const DEFAULTS = {
   asset: 'venus',
-  shadingModel: 'blinn', split: false, splitLeft: 'phong', splitRight: 'blinn', splitPos: 0.5, evalMode: 'fragment',
-  ka: 0.12, ambientColor: '#ffffff',
-  kd: 0.85, diffuseColor: '#d4a73a',
-  ks: 0.7, specularColor: '#fff4d6',
-  shininess: 40, blinnMatch: false, specOcclusion: true,
-  roughness: 0.35, metalness: 1, ggxMasking: true, orenNayar: false,
+  shadingModel: 'ggx', split: false, splitLeft: 'phong', splitRight: 'blinn', splitPos: 0.5, evalMode: 'fragment',
+  ...GOLD,   // the model's material
+  blinnMatch: false, specOcclusion: true, ggxMasking: true, orenNayar: false,
   // procedural marble (stone color = diffuse color)
   material: 'solid', veinColor: '#57514a', veinScale: 1.4, veinTurbulence: 2.5, veinSharpness: 10, veinAmount: 0.8,
   // directional light, coming from (azimuth, elevation)
@@ -54,11 +56,11 @@ const DEFAULTS = {
   autoRotate: false, rotateSpeed: 15, upAxis: 'Y', flipZ: false,
   bg: '#16181d', showLight: true, fov: 40, wireframe: false,
   // FPS-like free camera: WASD (+ Q/E down/up, Shift faster), drag to look
-  freeCam: false, freeCamSpeed: 3,
+  freeCam: true, freeCamSpeed: 3,
   // CIE clear sky dome, sun = light direction
   skyOn: false, skyZenith: '#3b74c9', skyHorizon: '#c9dcef', skyExposure: 1, skySunSize: 1.5,
   // ambient from the sky's irradiance cubemap (replaces ka * ambient color)
-  irrOn: false, irrStrength: 0.35, skyGround: '#4a443c',
+  irrOn: true, irrStrength: 0.35, skyGround: '#4a443c',
   // overlay: the baked cubemap's 6 faces unfolded as a cross
   cubeView: 'off', cubeExposure: 1, cubeTile: 96,
   // tiling: replicate the scene objects (model, props, tree) in a grid on the ground
@@ -74,18 +76,25 @@ const DEFAULTS = {
   // Flying pyramid and torus: hovering above the ground, spinning (lit with the prop material).
   flyersOn: false, flyerHeight: 1.2, flyersAnimate: true, flyerSpeed: 45,
   pyramidColor: '#c9a640', torusColor: '#5a8f6b',
+  // VSM light-bleeding test: two thin horizontal slabs, a small one low and a big one high above it.
+  bleedOn: false, bleedAz: -160, bleedDist: 3.2, bleedLowH: 0.15, bleedHighH: 1.6,
+  bleedLowSize: 0.7, bleedHighSize: 1.6, bleedLowYaw: 45, bleedLowColor: '#c45b5b', bleedHighColor: '#5b7cc4',
   // one procedural tree: bark geometry + alpha-masked foliage cards
   treeOn: false, treeAz: -130, treeDist: 2.6, treeScale: 1, treeYaw: 0,
   barkColor: '#6b5440', barkKd: 0.85, barkKs: 0.05, barkShininess: 6, barkRoughness: 0.9,
   leafColor: '#ffffff', leafKa: 0.18, leafKd: 0.9, leafKs: 0.25, leafSpecColor: '#f4ffe0', leafShininess: 24, leafRoughness: 0.5,
   leafAlphaCut: 0.5, leafBend: 0.6,
   // shadows cast by the central model and the props: stencil volumes or a cube shadow map
-  shadows: false, shadowTech: 'map', showVolumes: false,
+  shadows: true, shadowTech: 'map', showVolumes: false,
   volumeMode: 'silhouette',   // stencil volumes: 'silhouette' (extrude silhouette edges) | 'triangles' (a prism per triangle)
   showSilhouette: false,      // debug: draw the silhouette edges (as seen from the light) on the casters
   shadowRes: 1024, shadowBias: 0.03, shadowNormalBias: 0.02,
-  shadowFilter: 'pcf', shadowPcf: 1, shadowSoftness: 0.015,   // nearest | bilinear | pcf | vsm
+  shadowFilter: 'pcf', shadowPcf: 1, shadowSoftness: 0.015,   // nearest | bilinear | pcf | vsm | evsm
+  pcfMode: 'rotated', pcfSigma: 0.5, pcfTaps: 16,   // PCF sampling: grid | gauss | poisson | rotated | dither4 | uniform
+  // contact-hardening shadows (PCSS) on top of PCF: light angular radius, blocker search radius / samples
+  pcssOn: true, pcssLightSize: 1.5, pcssSearch: 0.25, pcssTaps: 16,
   vsmBlur: 3, vsmMinVariance: 0.00002, vsmBleed: 0.3,
+  evsmPos: 40, evsmNeg: 5,   // EVSM warp exponents (clamped to 5.5 with half-float moments)
   shadowProj: 'ortho', lispsmN: 1, psmNear: 0.5,
   shadowFocus: false,   // fit the map to (view frustum ∩ scene bounding box) instead of all casters
   shadowCascades: false, // cascaded shadow maps: one map per slice of the view depth
@@ -109,7 +118,8 @@ const PRESETS = {
   'Bronze': { kd: 0.7, diffuseColor: '#7a5a2e', ks: 0.6, specularColor: '#e0b27a', shininess: 24, ka: 0.1, ambientColor: '#ffd9a0', roughness: 0.45, metalness: 1 },
   // Metals: diffuse color is also GGX's F0 (measured reflectance, sRGB); the Phong
   // models get a weak diffuse and a strong, tinted specular, as metals have.
-  'Gold': { kd: 0.45, diffuseColor: '#ffd27a', ks: 1.1, specularColor: '#ffe2a0', shininess: 90, ka: 0.1, ambientColor: '#ffd27a', roughness: 0.22, metalness: 1 },
+  'Gold': GOLD,
+  'Copper': COPPER,
   'Platinum': { kd: 0.4, diffuseColor: '#d5d0c8', ks: 1.0, specularColor: '#f4f2ee', shininess: 140, ka: 0.1, ambientColor: '#ffffff', roughness: 0.16, metalness: 1 },
   // Polished white marble: dielectric, white highlight, gray veins.
   'Marble': { material: 'marble', kd: 0.9, diffuseColor: '#eeebe5', ks: 0.45, specularColor: '#ffffff', shininess: 200, ka: 0.15, ambientColor: '#ffffff', roughness: 0.15, metalness: 0,
@@ -197,8 +207,9 @@ const LEAF_UNIT = 7;      // foliage texture
 // along the light, fitted around a sphere that holds every caster. Sampler objects
 // read the same depth texture: hardware depth compare with nearest or linear filtering
 // (linear = 2x2 PCF per lookup) for lighting, raw depth for the debug view.
-// VSM instead renders depth moments into a float RG texture (needs EXT_color_buffer_float;
-// RG32F when float textures are filterable, else RG16F), blurred separably.
+// VSM / EVSM instead render depth moments into a float RGBA texture (needs EXT_color_buffer_float;
+// RGBA32F when float textures are filterable, else RGBA16F), blurred separably. VSM uses
+// two channels, EVSM all four (moments of the positive and the negative exponential warp).
 const shadowMap = (() => {
   const sampler = (compare) => {
     const s = gl.createSampler();
@@ -217,8 +228,8 @@ const shadowMap = (() => {
   gl.samplerParameteri(cmpNearest, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
   gl.bindSampler(SHADOW_UNIT, cmpLinear);
   gl.bindSampler(SHADOW_VIEW_UNIT, sampler(false));
-  const vsmFormat = gl.getExtension('OES_texture_float_linear') ? gl.RG32F : gl.RG16F;
-  return { tex: null, size: 0, layers: 0, fbo: gl.createFramebuffer(), key: '', mats: new Float32Array(64), splits: [0, 0, 0, 0], count: 1, cascades: [], depthPlane: [0, 0, 0, 0], mode: '', cmpLinear, cmpNearest,
+  const vsmFormat = gl.getExtension('OES_texture_float_linear') ? gl.RGBA32F : gl.RGBA16F;
+  return { tex: null, size: 0, layers: 0, fbo: gl.createFramebuffer(), key: '', mats: new Float32Array(64), invMats: new Float32Array(64), splits: [0, 0, 0, 0], count: 1, cascades: [], depthPlane: [0, 0, 0, 0], mode: '', cmpLinear, cmpNearest,
     vsmOk: hdr, vsmFormat, vsm: [null, null], vsmDepth: gl.createRenderbuffer() };
 })();
 
@@ -253,6 +264,17 @@ function shadowTexture(size, layers) {
   Object.assign(shadowMap, { tex: t, size, layers, key: '' });
 }
 shadowTexture(1, 1);   // something valid is always bound to the shadow units
+
+// Moment-based filters (VSM, EVSM) render moments instead of depth; without float render
+// targets they fall back to PCF.
+const momentsOn = () => (P.shadowFilter === 'vsm' || P.shadowFilter === 'evsm') && shadowMap.vsmOk;
+const evsmOn = () => P.shadowFilter === 'evsm' && shadowMap.vsmOk;
+// EVSM exponents, clamped so exp(2c) (the second moment) fits the moment format:
+// 32-bit floats overflow near e^88, half floats at 65504 ≈ e^11.
+function evsmExponents() {
+  const max = shadowMap.vsmFormat === gl.RGBA32F ? 42 : 5.5;
+  return [Math.min(P.evsmPos, max), Math.min(P.evsmNeg, max)];
+}
 
 // casters: [[{ vao, count }, modelMatrix, boundingSphere [cx, cy, cz, r]], ...];
 // cutouts: the same, drawn alpha-tested with the foliage texture.
@@ -303,7 +325,7 @@ function orthoShadow(dir, R, focus) {
     near = Math.min(...b.map((p) => -p[2]), ...v.map((p) => -p[2])) - 0.01; far = Math.max(...v.map((p) => -p[2])) + 0.01;
     // A tight fit leaves no room at V's rim for what the lookups reach beyond the receiver:
     // the biases, the PCF kernel and the VSM blur (and bilinear's extra texel). Pad by those.
-    const pcf = P.shadowFilter === 'pcf' ? P.shadowSoftness : 0, texels = 2 + (P.shadowFilter === 'vsm' ? P.vsmBlur : 0);
+    const pcf = P.shadowFilter === 'pcf' ? Math.max(P.shadowSoftness, P.pcssOn ? P.pcssSearch * 1.25 : 0) : 0, texels = 2 + (momentsOn() ? P.vsmBlur : 0);
     const pad = P.shadowBias + P.shadowNormalBias + pcf + (Math.max(x1 - x0, y1 - y0) * texels) / P.shadowRes;
     x0 -= pad; x1 += pad; y0 -= pad; y1 += pad;
   }
@@ -329,8 +351,8 @@ function stableOrthoShadow(dir, cam, f, box) {
   const view = M.lookAt(dir, [0, 0, 0], anyUp(dir));   // through the origin: axes from the light only
   // Room for what the lookups reach beyond a receiver (biases, PCF width, filter / blur
   // texels): constant for given settings, so it keeps the size constant too.
-  const res = P.shadowRes, extra = (2 + (P.shadowFilter === 'vsm' ? P.vsmBlur : 0)) * 2;
-  const pad = P.shadowBias + P.shadowNormalBias + (P.shadowFilter === 'pcf' ? P.shadowSoftness : 0);
+  const res = P.shadowRes, extra = (2 + (momentsOn() ? P.vsmBlur : 0)) * 2;
+  const pad = P.shadowBias + P.shadowNormalBias + (P.shadowFilter === 'pcf' ? Math.max(P.shadowSoftness, P.pcssOn ? P.pcssSearch * 1.25 : 0) : 0);
   const size = ((2 * (radius + pad)) * res) / (res - extra), texel = size / res;
   const q = M.transformPoint(view, ...center);
   const x0 = Math.floor((q[0] - size / 2) / texel) * texel, y0 = Math.floor((q[1] - size / 2) / texel) * texel;
@@ -543,13 +565,19 @@ function renderShadowMap(dir, casters, cutouts, key, cam, groundSize, groundY) {
   // world -> [0,1]^3 (after the divide by w) for the lookups. An empty cascade gets a zero
   // matrix: w = 0, so the lookup reports "outside the map" = lit (nothing to receive there).
   shadowMap.mats = new Float32Array(64);
-  cascades.forEach((c, i) => { if (c.vp) shadowMap.mats.set(toTex(c.vp), i * 16); });
+  shadowMap.invMats = new Float32Array(64);
+  cascades.forEach((c, i) => {
+    if (!c.vp) return;
+    const m = toTex(c.vp);
+    shadowMap.mats.set(m, i * 16);
+    shadowMap.invMats.set(M.invert(m), i * 16);   // PCSS: shadow-map (uv, depth) -> world
+  });
   shadowMap.splits = [0, 1, 2, 3].map((i) => (i < n - 1 ? cascades[i].hi : 1e9));
   shadowMap.count = n;
   shadowMap.cascades = cascades;
   // Linear depth along the light for VSM: 0 at the casters' sphere toward the light, 1 away.
   shadowMap.depthPlane = [...dir.map((v) => -v / (2 * R)), 0.5];
-  const vsm = P.shadowFilter === 'vsm' && shadowMap.vsmOk;
+  const vsm = momentsOn(), evsm = evsmOn(), ex = evsmExponents();
   const { fbo, size } = shadowMap;
   const prog = vsm ? vsmDepthProg : shadowDepthProg;
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
@@ -560,7 +588,9 @@ function renderShadowMap(dir, casters, cutouts, key, cam, groundSize, groundY) {
     if (vsm) {
       gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, shadowMap.vsm[0], 0, layer);
       gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, shadowMap.vsmDepth);
-      gl.clearColor(1, 1, 0, 1);                      // nothing there = farthest depth
+      // Nothing there = farthest depth (z = 1), as moments.
+      if (evsm) gl.clearColor(Math.exp(ex[0]), Math.exp(2 * ex[0]), -Math.exp(-ex[1]), Math.exp(-2 * ex[1]));
+      else gl.clearColor(1, 1, 0, 1);
     } else {
       gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, shadowMap.tex, 0, layer);
     }
@@ -569,6 +599,7 @@ function renderShadowMap(dir, casters, cutouts, key, cam, groundSize, groundY) {
     gl.useProgram(prog.p);
     gl.uniformMatrix4fv(prog.u.uViewProj, false, vp);
     gl.uniform4fv(prog.u.uShadowDepthPlane, shadowMap.depthPlane);
+    if (vsm) { gl.uniform1i(prog.u.uEvsm, evsm); gl.uniform2fv(prog.u.uEvsmExp, ex); }
     for (const [geo, m] of casters) {
       gl.uniformMatrix4fv(prog.u.uModel, false, m);
       gl.bindVertexArray(geo.vao);
@@ -578,6 +609,8 @@ function renderShadowMap(dir, casters, cutouts, key, cam, groundSize, groundY) {
       gl.useProgram(leafDepthProg.p);
       gl.uniformMatrix4fv(leafDepthProg.u.uViewProj, false, vp);
       gl.uniform4fv(leafDepthProg.u.uShadowDepthPlane, shadowMap.depthPlane);
+      gl.uniform1i(leafDepthProg.u.uEvsm, evsm);
+      gl.uniform2fv(leafDepthProg.u.uEvsmExp, ex);
       gl.uniform1i(leafDepthProg.u.uLeafTex, LEAF_UNIT);
       gl.uniform1f(leafDepthProg.u.uAlphaCut, P.leafAlphaCut);
       for (const [geo, m] of cutouts) {
@@ -632,7 +665,8 @@ function drawShadowMapView(dpr, h) {
     gl.useProgram(shadowViewProg.p);
     gl.uniform1i(shadowViewProg.u.uDepthTex, SHADOW_VIEW_UNIT);
     gl.uniform1i(shadowViewProg.u.uVsmTex, VSM_UNIT);
-    gl.uniform1i(shadowViewProg.u.uVsm, P.shadowFilter === 'vsm' && shadowMap.vsmOk);
+    gl.uniform1i(shadowViewProg.u.uVsm, momentsOn());
+    gl.uniform1f(shadowViewProg.u.uEvsmPos, evsmOn() ? evsmExponents()[0] : 0);
     gl.uniform1i(shadowViewProg.u.uLayer, i);
     gl.viewport(x, top - size, size, size);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -1036,6 +1070,25 @@ function flyerMatrix(f, groundY) {
     M.multiply(M.axisRotation(f.axis, flyerSpin * f.rate), M.scaling(f.size, f.size, f.size)));
 }
 
+// ------------------------------------------------------------------ VSM bleed planes
+// Two thin square slabs stacked over the ground: a small one just above it, a big one high
+// up. Where the ground is in the big slab's shadow next to the small slab's shadow, the VSM
+// filter kernel mixes the two occluder depths -> large variance -> Chebyshev's bound lets
+// light through: a lit outline of the small slab appears inside the big slab's shadow.
+const BLEED_THICK = 0.03;
+const BLEED = [
+  { size: 'bleedLowSize', h: 'bleedLowH', yaw: 'bleedLowYaw', color: 'bleedLowColor' },
+  { size: 'bleedHighSize', h: 'bleedHighH', yaw: null, color: 'bleedHighColor' },
+].map((b) => ({ ...b, data: SHAPES.box.data, shadow: null }));
+
+// World matrix: slab centered on the column at (bleedAz, bleedDist), its middle h above the ground.
+function bleedMatrix(b, groundY) {
+  const a = (P.bleedAz * Math.PI) / 180, s = P[b.size];
+  return M.multiply(M.translation(P.bleedDist * Math.sin(a), groundY + P[b.h], P.bleedDist * Math.cos(a)),
+    M.multiply(M.rotationY(((b.yaw ? P[b.yaw] : 0) * Math.PI) / 180), M.scaling(s, BLEED_THICK, s)));
+}
+const bleedRadius = (b) => Math.hypot(P[b.size], P[b.size], BLEED_THICK) / 2;
+
 // ------------------------------------------------------------------ tree
 // Bark: indexed geometry drawn like the props (all evaluation modes, both shadow
 // techniques). Foliage: textured cards, alpha-tested, always lit per fragment.
@@ -1355,10 +1408,20 @@ function frame(now) {
     gl.uniform1f(u.uShadowNormalBias, P.shadowNormalBias);
     gl.uniform1i(u.uShadowPcf, P.shadowPcf);
     gl.uniform1f(u.uShadowSoftness, P.shadowSoftness);
+    gl.uniform1i(u.uPcfMode, { grid: 0, gauss: 1, poisson: 2, rotated: 3, dither4: 4, uniform: 5 }[P.pcfMode]);
+    gl.uniform1f(u.uPcfSigma, P.pcfSigma);
+    gl.uniform1i(u.uPcfTaps, P.pcfTaps);
+    gl.uniform1i(u.uPcss, P.pcssOn);
+    gl.uniform1f(u.uPcssTan, Math.tan((P.pcssLightSize * Math.PI) / 180));
+    gl.uniform1f(u.uPcssSearch, P.pcssSearch);
+    gl.uniform1i(u.uPcssTaps, P.pcssTaps);
+    gl.uniform1i(u.uShadowDepthRaw, SHADOW_VIEW_UNIT);
+    gl.uniformMatrix4fv(u['uShadowInv[0]'], false, shadowMap.invMats);
     gl.uniform1i(u.uShadowFilter, shadowFilterId);
     gl.uniform1i(u.uVsmTex, VSM_UNIT);
     gl.uniform1f(u.uVsmMinVariance, P.vsmMinVariance);
     gl.uniform1f(u.uVsmBleed, P.vsmBleed);
+    gl.uniform2fv(u.uEvsmExp, evsmExponents());
   };
   const setMaterial = (u, m) => {
     gl.uniform3fv(u.uAmbientColor, col(m.ambient));
@@ -1394,7 +1457,7 @@ function frame(now) {
   // Shadow map pass (before any lit drawing): the model and the props cast.
   const useShadowMap = P.shadows && P.shadowTech === 'map';
   // Without float render targets VSM falls back to PCF.
-  const shadowFilterId = { nearest: 0, bilinear: 1, pcf: 2, vsm: shadowMap.vsmOk ? 3 : 2 }[P.shadowFilter];
+  const shadowFilterId = { nearest: 0, bilinear: 1, pcf: 2, vsm: shadowMap.vsmOk ? 3 : 2, evsm: shadowMap.vsmOk ? 4 : 2 }[P.shadowFilter];
   gl.bindSampler(SHADOW_UNIT, P.shadowFilter === 'nearest' ? shadowMap.cmpNearest : shadowMap.cmpLinear);
   if (useShadowMap) {
     // Bounding spheres: the model's box corners; a prop's center plus its half-diagonal.
@@ -1406,6 +1469,8 @@ function frame(now) {
       casters.push([SHAPES[p.shape], m, [m[12], m[13], m[14], p.shape === 'sphere' ? p.size : Math.hypot(...p.size) / 2]]);
     if (P.flyersOn) for (const f of FLYERS) for (const m of tiled(flyerMatrix(f, groundY)))
       casters.push([SHAPES[f.shape], m, [m[12], m[13], m[14], f.radius * f.size]]);
+    if (P.bleedOn) for (const b of BLEED) for (const m of tiled(bleedMatrix(b, groundY)))
+      casters.push([SHAPES.box, m, [m[12], m[13], m[14], bleedRadius(b)]]);
     const cutouts = [];
     if (P.treeOn) for (const tm of tiled(treeMatrix(groundY))) {
       const sph = treeSphere(tm);
@@ -1417,9 +1482,10 @@ function frame(now) {
     const tanY = Math.tan((P.fov * Math.PI) / 360);
     const shadowCam = { eye, fwd, right, up: M.cross(right, fwd), tanY, tanX: tanY * (w / h), near: 0.05 };
     const warped = P.shadowProj !== 'ortho' || P.shadowFocus || P.shadowCascades || P.shadowSnap;   // depends on the camera
-    const key = [meshId, P.shadowSnap, ...ld, ...model, groundY, P.propsOn, P.propSpread, P.flyersOn, P.flyersOn ? [flyerSpin, P.flyerHeight] : '', P.shadowRes, P.shadowFilter === 'vsm', P.vsmBlur,
+    const key = [meshId, P.shadowSnap, ...ld, ...model, groundY, P.propsOn, P.propSpread, P.flyersOn, P.flyersOn ? [flyerSpin, P.flyerHeight] : '',
+      P.bleedOn, P.bleedOn ? [P.bleedAz, P.bleedDist, P.bleedLowH, P.bleedHighH, P.bleedLowSize, P.bleedHighSize, P.bleedLowYaw] : '', P.shadowRes, momentsOn(), evsmOn() ? evsmExponents() : '', P.vsmBlur,
       P.treeOn, P.treeAz, P.treeDist, P.treeScale, P.treeYaw, P.leafAlphaCut, P.shadowProj, P.waterOn, groundSize, P.tileOn, nx, nz, P.tileSpacing,
-      P.shadowFocus, P.shadowCascades, P.cascadeCount, P.cascadeLambda, P.cascadeFar, P.shadowBias, P.shadowNormalBias, P.shadowSoftness,
+      P.shadowFocus, P.shadowCascades, P.cascadeCount, P.cascadeLambda, P.cascadeFar, P.shadowBias, P.shadowNormalBias, P.shadowSoftness, P.pcssOn, P.pcssSearch,
       ...(warped ? [...eye, ...camFwd, P.fov, w / h, P.lispsmN, P.psmNear] : [])].join();
     renderShadowMap(ld, casters, cutouts, key, shadowCam, groundSize, groundY);
     shadowModeEl.textContent = shadowMap.mode;
@@ -1552,6 +1618,20 @@ function frame(now) {
       }
     }
 
+    if (P.bleedOn) {
+      gl.uniform1i(u.uMarble, false);
+      gl.uniform1i(u.uAmbientTex, false);
+      gl.uniformMatrix4fv(u.uObjNorm, false, M.identity());
+      for (const b of BLEED) {
+        const c = P[b.color], bm = bleedMatrix(b, groundY);
+        setMaterial(u, { ambient: c, ka: P.propKa, diffuse: c, kd: P.propKd,
+          specular: P.propSpecColor, ks: P.propKs, shininess: P.propShininess,
+          roughness: P.propRoughness, metalness: P.propMetalness });
+        gl.uniformMatrix3fv(u.uNormalMat, false, M.normalMatrix(bm));
+        drawTiled(SHAPES.box, bm);
+      }
+    }
+
     if (P.treeOn) {
       const tm = treeMatrix(groundY), nm = M.normalMatrix(tm);
       // Bark, through the mesh program.
@@ -1650,6 +1730,7 @@ function frame(now) {
     // direction in model space, so the cached index buffer is reused with each matrix.
     const casters = [[mesh, model], ...(P.propsOn ? PROPS.map((p) => [p, propMatrix(p, groundY)]) : []),
       ...(P.flyersOn ? FLYERS.map((f) => [f, flyerMatrix(f, groundY)]) : []),
+      ...(P.bleedOn ? BLEED.map((b) => [b, bleedMatrix(b, groundY)]) : []),
       ...(P.treeOn ? [[TREE.shadowObj, treeMatrix(groundY)]] : [])]
       .flatMap(([obj, m]) => { const sv = updateShadowVolume(obj, m, ld); return tiled(m).map((tm) => [sv, tm]); });
     if (P.treeOn) { const tm = treeMatrix(groundY), lv = updateLeafVolume(tm, ld); for (const ttm of tiled(tm)) casters.push([lv, ttm]); }
@@ -1861,15 +1942,31 @@ row('Active', 'check').append(shadowModeEl);
 select('Resolution', 'shadowRes', { 256: '256²', 512: '512²', 1024: '1024²', 2048: '2048²' }, Number);
 slider('Depth bias', 'shadowBias', 0, 0.2, 0.001);
 slider('Normal bias', 'shadowNormalBias', 0, 0.1, 0.001);
-select('Filtering', 'shadowFilter', { nearest: 'None (nearest)', bilinear: 'Hardware bilinear', pcf: 'PCF', vsm: 'Variance (VSM)' })
+select('Filtering', 'shadowFilter', { nearest: 'None (nearest)', bilinear: 'Hardware bilinear', pcf: 'PCF', vsm: 'Variance (VSM)', evsm: 'Exponential variance (EVSM)' })
   .addEventListener('change', showGroups);
 group = () => P.shadowTech === 'map' && P.shadowFilter === 'pcf';
+select('PCF sampling', 'pcfMode', { grid: 'Regular grid', gauss: 'Gaussian-weighted grid', poisson: 'Poisson disk', rotated: 'Poisson, rotated per pixel', dither4: 'PCF 4×4/4 (dithered)', uniform: 'Uniform, white-noise rotated' })
+  .addEventListener('change', showGroups);
+slider('PCF width', 'shadowSoftness', 0, 0.3, 0.001);
+group = () => P.shadowTech === 'map' && P.shadowFilter === 'pcf' && (P.pcfMode === 'grid' || P.pcfMode === 'gauss');
 slider('PCF radius', 'shadowPcf', 0, 3, 1);
-slider('PCF width', 'shadowSoftness', 0, 0.1, 0.001);
-group = () => P.shadowTech === 'map' && P.shadowFilter === 'vsm';
+group = () => P.shadowTech === 'map' && P.shadowFilter === 'pcf' && P.pcfMode === 'gauss';
+slider('Gaussian sigma', 'pcfSigma', 0.1, 2, 0.01);
+group = () => P.shadowTech === 'map' && P.shadowFilter === 'pcf' && ['poisson', 'rotated', 'uniform'].includes(P.pcfMode);
+slider('Disk taps', 'pcfTaps', 1, 16, 1);
+group = () => P.shadowTech === 'map' && P.shadowFilter === 'pcf';
+check('Contact hardening (PCSS)', 'pcssOn');
+group = () => P.shadowTech === 'map' && P.shadowFilter === 'pcf' && P.pcssOn;
+slider('Light size °', 'pcssLightSize', 0.05, 10, 0.05);
+slider('Blocker search', 'pcssSearch', 0.01, 1, 0.01);
+slider('Search taps', 'pcssTaps', 1, 16, 1);
+group = () => P.shadowTech === 'map' && (P.shadowFilter === 'vsm' || P.shadowFilter === 'evsm');
 slider('VSM blur', 'vsmBlur', 0, 16, 1);
 slider('Min variance', 'vsmMinVariance', 0, 0.0005, 0.000001);
 slider('Bleed reduction', 'vsmBleed', 0, 0.95, 0.01);
+group = () => P.shadowTech === 'map' && P.shadowFilter === 'evsm';
+slider('EVSM exponent +', 'evsmPos', 1, 42, 0.1);
+slider('EVSM exponent −', 'evsmNeg', 1, 42, 0.1);
 group = () => P.shadowTech === 'map';
 check('Show shadow map', 'showShadowMap');
 slider('Map size px', 'shadowMapTile', 64, 512, 1);
@@ -1966,6 +2063,22 @@ check('Animate', 'flyersAnimate');
 slider('Spin speed °/s', 'flyerSpeed', 0, 360, 1);
 color('Pyramid color', 'pyramidColor');
 color('Torus color', 'torusColor');
+
+section('VSM bleed planes');
+check('Show two stacked planes', 'bleedOn');
+buttons([['Set up VSM bleed view', () => {
+  Object.assign(P, { bleedOn: true, shadows: true, shadowTech: 'map', shadowFilter: 'vsm', vsmBleed: 0 });
+  syncUI(); showGroups();
+}]]);
+slider('Azimuth °', 'bleedAz', -180, 180, 1);
+slider('Distance', 'bleedDist', 0, 5, 0.01);
+slider('Lower height', 'bleedLowH', 0.03, 2, 0.01);
+slider('Upper height', 'bleedHighH', 0.1, 5, 0.01);
+slider('Lower size', 'bleedLowSize', 0.1, 2, 0.01);
+slider('Upper size', 'bleedHighSize', 0.2, 4, 0.01);
+slider('Lower yaw °', 'bleedLowYaw', 0, 90, 1);
+color('Lower color', 'bleedLowColor');
+color('Upper color', 'bleedHighColor');
 
 section('Tree');
 check('Show tree', 'treeOn');

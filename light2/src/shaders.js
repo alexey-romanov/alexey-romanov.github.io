@@ -51,14 +51,33 @@ uniform bool  uCascadeDebug;      // tint every receiver by its cascade
 uniform vec4  uShadowDepthPlane;  // VSM: dot(P, xyz) + w = linear light depth in [0,1]
 uniform float uShadowBias;        // world units toward the light
 uniform float uShadowNormalBias;  // world units along the surface normal
-uniform int   uShadowPcf;         // kernel radius in taps: (2r+1)^2 lookups
+uniform int   uShadowPcf;         // grid kernels: radius in taps, (2r+1)^2 lookups
 uniform float uShadowSoftness;    // kernel width at the receiver, world units
+// PCF sampling: 0 regular grid (box), 1 Gaussian-weighted grid, 2 Poisson disk,
+// 3 Poisson disk rotated by a random angle per pixel (per vertex in per-vertex mode),
+// 4 "4x4/4": 4 taps of a 4x4 grid, picked by a 2x2 pixel dither (GPU Gems ch. 11),
+// 5 uniform disk (Vogel golden-angle spiral, uPcfTaps points) rotated by a white-noise
+// (uncorrelated) random angle per pixel.
+uniform int   uPcfMode;
+uniform float uPcfSigma;          // Gaussian: sigma as a fraction of the kernel radius
+uniform int   uPcfTaps;           // Poisson / uniform disk: number of samples (1..16)
+// Contact-hardening shadows (PCSS, Fernando 2005), on top of PCF: a blocker search finds the
+// mean occluder depth, the penumbra width follows from the gap to the receiver and the
+// light's angular size, and the PCF kernel is scaled to it.
+uniform bool  uPcss;
+uniform float uPcssTan;           // tan of the light's angular radius
+uniform float uPcssSearch;        // blocker search radius, world units (also caps the penumbra)
+uniform int   uPcssTaps;          // blocker search samples (1..16)
+uniform highp sampler2DArray uShadowDepthRaw;  // the same depth map, read without compare
+uniform mat4  uShadowInv[4];      // inverse of uShadowMats: shadow-map (uv, depth) -> world
 // 0 nearest, 1 hardware bilinear: one compare lookup, only the sampler's filter differs.
 // 2 PCF: a kernel of bilinear compare lookups. 3 VSM: variance shadow map.
+// 4 EVSM: exponential variance shadow map (4 moments).
 uniform int   uShadowFilter;
-uniform highp sampler2DArray uVsmTex;  // VSM: blurred moments (E[z], E[z^2]), linear filtering
+uniform highp sampler2DArray uVsmTex;  // VSM: blurred moments (E[z], E[z^2]); EVSM: of both warps; linear filtering
 uniform float uVsmMinVariance;    // floor on the variance: fights acne on flat receivers
 uniform float uVsmBleed;          // light-bleeding reduction: cut off p below this, rescale the rest
+uniform vec2  uEvsmExp;           // EVSM: exponents (c+, c-) of the positive / negative warp
 
 int cascadeOf(vec3 P) {
   float d = dot(P - uCascadeEye, uCascadeFwd);
@@ -85,16 +104,169 @@ float shadowTap(vec3 P, int c) {
 // Variance shadow map (Donnelly & Lauritzen 2006). The filtered moments give the mean and
 // variance of the occluder depth around the lookup; Chebyshev's one-sided inequality
 // bounds the fraction of it that is farther than the receiver: P(x >= t) <= var / (var + (t - mu)^2).
+// Chebyshev's bound for one moment pair m = (E[x], E[x^2]) and receiver value t;
+// minVar floors the variance (acne).
+float chebyshev(vec2 m, float t, float minVar) {
+  if (t <= m.x) return 1.0;
+  float v = max(m.y - m.x * m.x, minVar);
+  float d = t - m.x;
+  return v / (v + d * d);
+}
+
 float vsmVisibility(vec3 P, int c) {
   vec4 q = shadowCoord(P, c);
   if (q.w == 0.0) return 1.0;
   float t = min(dot(P, uShadowDepthPlane.xyz) + uShadowDepthPlane.w, 1.0);
-  vec2 m = texture(uVsmTex, vec3(q.xy, float(c))).rg;
-  if (t <= m.x) return 1.0;
-  float v = max(m.y - m.x * m.x, uVsmMinVariance);
-  float d = t - m.x;
-  float p = v / (v + d * d);
+  vec4 m = texture(uVsmTex, vec3(q.xy, float(c)));
+  float p;
+  if (uShadowFilter == 4) {
+    // EVSM (Lauritzen & McCool 2008): the same bound on exponentially warped depth. The warp
+    // stretches depth differences, so a far occluder's spread barely reaches a receiver:
+    // much less bleeding. Positive warp exp(c+ z) bounds from one side, the negative
+    // -exp(-c- z) from the other; the tighter (smaller) one wins. The minimum variance is
+    // scaled by the warp's slope, so it means the same thing in unwarped depth.
+    float z = 2.0 * t - 1.0;
+    float pos = exp(uEvsmExp.x * z), neg = -exp(-uEvsmExp.y * z);
+    float sp = uEvsmExp.x * pos, sn = uEvsmExp.y * neg;
+    p = min(chebyshev(m.xy, pos, uVsmMinVariance * sp * sp),
+            chebyshev(m.zw, neg, uVsmMinVariance * sn * sn));
+  } else {
+    p = chebyshev(m.xy, t, uVsmMinVariance);
+  }
   return clamp((p - uVsmBleed) / (1.0 - uVsmBleed), 0.0, 1.0);
+}
+
+// 16-point Poisson disk in the unit disk (minimum spacing ~0.3).
+const vec2 POISSON[16] = vec2[16](
+  vec2(-0.94201624, -0.39906216), vec2( 0.94558609, -0.76890725),
+  vec2(-0.09418410, -0.92938870), vec2( 0.34495938,  0.29387760),
+  vec2(-0.91588581,  0.45771432), vec2(-0.81544232, -0.87912464),
+  vec2(-0.38277543,  0.27676845), vec2( 0.97484398,  0.75648379),
+  vec2( 0.44323325, -0.97511554), vec2( 0.53742981, -0.47373420),
+  vec2(-0.26496911, -0.41893023), vec2( 0.79197514,  0.19090188),
+  vec2(-0.24188840,  0.99706507), vec2(-0.81409955,  0.91437590),
+  vec2( 0.19984126,  0.78641367), vec2( 0.14383161, -0.14100790));
+
+// White noise in [0, 1): an integer hash (PCG, Jarzynski & Olano 2020) of the pixel, so
+// neighbouring pixels are uncorrelated (unlike interleaved gradient noise below).
+float pcfWhiteNoise(vec3 P) {
+#ifdef VERTEX_STAGE
+  uvec3 v = floatBitsToUint(P);
+#else
+  uvec3 v = uvec3(uvec2(gl_FragCoord.xy), 0u);
+#endif
+  v = v * 1664525u + 1013904223u;
+  v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+  v ^= v >> 16u;
+  v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+  return float(v.x >> 8u) / 16777216.0;
+}
+
+// Random number in [0, 1) for the rotated Poisson kernel: per pixel in fragment shaders;
+// vertex shaders have no gl_FragCoord, so there it is hashed from the world position.
+float pcfNoise(vec3 P) {
+#ifdef VERTEX_STAGE
+  vec3 p = fract(P * vec3(443.897, 441.423, 437.195));
+  p += dot(p, p.yzx + 19.19);
+  return fract((p.x + p.y) * p.z);
+#else
+  // Interleaved gradient noise (Jimenez 2014).
+  return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+#endif
+}
+
+// 4x4/4 dither offset, (0,0) (0,1) (1,1) or (1,0): from the pixel's position in its 2x2
+// block, so each block covers all 16 taps; per vertex it is hashed from the world position.
+vec2 pcfDither(vec3 P) {
+#ifdef VERTEX_STAGE
+  vec2 o = vec2(floor(pcfNoise(P) * 2.0), floor(pcfNoise(P + 17.0) * 2.0));
+#else
+  vec2 o = mod(floor(gl_FragCoord.xy), 2.0);
+#endif
+  o.y += o.x;
+  if (o.y > 1.1) o.y = 0.0;
+  return o;
+}
+
+// Axes of the plane perpendicular to the light: the kernels live there, in world units.
+void lightPlane(out vec3 t, out vec3 b) {
+  t = normalize(cross(abs(uLightDir.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), uLightDir));
+  b = cross(uLightDir, t);
+}
+
+// PCF around Pb with the selected sampling pattern; width = kernel radius, world units.
+// P (unbiased) seeds the per-pixel / per-vertex noise.
+float pcfFilter(vec3 P, vec3 Pb, int c, float width) {
+  if (width <= 0.0 || (uPcfMode < 2 && uShadowPcf == 0)) return shadowTap(Pb, c);
+  vec3 t, b;
+  lightPlane(t, b);
+  float sum = 0.0, wsum = 0.0;
+  if (uPcfMode == 4) {
+    // The 4x4 grid has taps at -1.5, -0.5, 0.5, 1.5 steps; 1.5 steps = PCF width.
+    vec2 o = pcfDither(P);
+    float stp = width / 1.5;
+    for (int k = 0; k < 4; k++) {
+      vec2 d = (o + vec2(k == 0 || k == 2 ? -1.5 : 0.5, k < 2 ? 0.5 : -1.5)) * stp;
+      sum += shadowTap(Pb + t * d.x + b * d.y, c);
+    }
+    return sum * 0.25;
+  }
+  if (uPcfMode >= 2) {
+    // Poisson disk: blue-noise points in the unit disk, scaled to the kernel width.
+    // Rotated: one random rotation per pixel trades the fixed pattern's banding for noise.
+    mat2 rot = mat2(1.0);
+    if (uPcfMode >= 3) {
+      float a = 6.2831853 * (uPcfMode == 5 ? pcfWhiteNoise(P) : pcfNoise(P));
+      float ca = cos(a), sa = sin(a);
+      rot = mat2(ca, sa, -sa, ca);
+    }
+    float n = float(uPcfTaps);
+    for (int k = 0; k < 16; k++) {
+      if (k >= uPcfTaps) break;
+      // Uniform: Vogel spiral, equal area per tap: r = sqrt((k + 0.5) / n), golden-angle steps.
+      float fk = float(k), ga = fk * 2.3999632;
+      vec2 d = uPcfMode == 5 ? sqrt((fk + 0.5) / n) * vec2(cos(ga), sin(ga)) : POISSON[k];
+      vec2 o = rot * d * width;
+      sum += shadowTap(Pb + t * o.x + b * o.y, c);
+      wsum += 1.0;
+    }
+    return sum / wsum;
+  }
+  // Regular (2r+1)^2 grid; box weights, or Gaussian weights falling off from the center.
+  float stp = width / float(uShadowPcf);
+  float sigma = max(uPcfSigma * float(uShadowPcf), 1e-3);
+  for (int i = -3; i <= 3; i++)
+    for (int j = -3; j <= 3; j++) {
+      if (abs(i) > uShadowPcf || abs(j) > uShadowPcf) continue;
+      float w = uPcfMode == 1 ? exp(-float(i * i + j * j) / (2.0 * sigma * sigma)) : 1.0;
+      sum += w * shadowTap(Pb + (t * float(i) + b * float(j)) * stp, c);
+      wsum += w;
+    }
+  return sum / wsum;
+}
+
+// PCSS blocker search: mean linear light depth of the occluders within uPcssSearch of Pb
+// (a rotated Poisson disk on the raw depths); -1 if there are none.
+float pcssBlockerDepth(vec3 P, vec3 Pb, int c) {
+  vec3 t, b;
+  lightPlane(t, b);
+  float a = 6.2831853 * pcfNoise(P + 3.1), ca = cos(a), sa = sin(a);
+  mat2 rot = mat2(ca, sa, -sa, ca);
+  float sum = 0.0, count = 0.0;
+  for (int k = 0; k < 16; k++) {
+    if (k >= uPcssTaps) break;
+    vec2 o = rot * POISSON[k] * uPcssSearch;
+    vec4 q = shadowCoord(Pb + t * o.x + b * o.y, c);
+    if (q.w == 0.0) continue;
+    float d = texture(uShadowDepthRaw, vec3(q.xy, float(c))).r;
+    if (d >= q.z) continue;
+    // Back to world (the map may be perspective-warped, so its depth isn't linear), then
+    // to linear depth along the light.
+    vec4 w = uShadowInv[c] * vec4(q.xy, d, 1.0);
+    sum += dot(w.xyz / w.w, uShadowDepthPlane.xyz) + uShadowDepthPlane.w;
+    count += 1.0;
+  }
+  return count > 0.0 ? sum / count : -1.0;
 }
 
 // 1 = lit, 0 = in shadow.
@@ -102,19 +274,18 @@ float shadowVisibility(vec3 P, vec3 N) {
   if (!uShadowMap) return 1.0;
   vec3 Pb = P + N * uShadowNormalBias + uLightDir * uShadowBias;
   int c = cascadeOf(P);
-  if (uShadowFilter == 3) return vsmVisibility(Pb, c);
-  if (uShadowFilter < 2 || uShadowPcf == 0 || uShadowSoftness <= 0.0) return shadowTap(Pb, c);
-  // Square kernel in the plane perpendicular to the light, world units.
-  vec3 t = normalize(cross(abs(uLightDir.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), uLightDir));
-  vec3 b = cross(uLightDir, t);
-  float stp = uShadowSoftness / float(uShadowPcf), sum = 0.0, count = 0.0;
-  for (int i = -3; i <= 3; i++)
-    for (int j = -3; j <= 3; j++) {
-      if (abs(i) > uShadowPcf || abs(j) > uShadowPcf) continue;
-      sum += shadowTap(Pb + (t * float(i) + b * float(j)) * stp, c);
-      count += 1.0;
-    }
-  return sum / count;
+  if (uShadowFilter >= 3) return vsmVisibility(Pb, c);
+  if (uShadowFilter < 2) return shadowTap(Pb, c);
+  if (!uPcss) return pcfFilter(P, Pb, c, uShadowSoftness);
+  float zb = pcssBlockerDepth(P, Pb, c);
+  if (zb < 0.0) return 1.0;                        // no blockers nearby: fully lit
+  // Penumbra half-width = distance from blocker to receiver along the light * tan(angular
+  // radius). uShadowDepthPlane.xyz has length 1 / (world units per linear depth unit).
+  float zr = dot(Pb, uShadowDepthPlane.xyz) + uShadowDepthPlane.w;
+  float gap = max(zr - zb, 0.0) / length(uShadowDepthPlane.xyz);
+  // "PCF width" is the narrowest kernel (right at contact).
+  float width = clamp(gap * uPcssTan, uShadowSoftness, uPcssSearch);
+  return pcfFilter(P, Pb, c, width);
 }
 
 // Cascade debug colors: red, green, blue, yellow.
@@ -309,6 +480,7 @@ out vec3 vColorA;
 out vec3 vColorB;
 flat out vec3 vFlatA;
 flat out vec3 vFlatB;
+#define VERTEX_STAGE
 ${LIGHTING}
 ${SURFACE}
 void main() {
@@ -530,6 +702,7 @@ out vec3 vColorB;
 flat out vec3 vFlatA;
 flat out vec3 vFlatB;
 flat out vec3 vFlatN;
+#define VERTEX_STAGE
 ${LIGHTING}
 ${WAVES}
 void main() {
@@ -788,12 +961,14 @@ in vec2 vNdc;
 uniform highp sampler2DArray uDepthTex;
 uniform highp sampler2DArray uVsmTex;
 uniform bool uVsm;                // show the (blurred) VSM mean depth instead
+uniform float uEvsmPos;           // > 0: EVSM, the stored mean is exp(uEvsmPos * (2z - 1)): unwarp it
 uniform int uLayer;               // cascade
 out vec4 outColor;
 void main() {
   vec2 uv = vNdc * 0.5 + 0.5;
   vec3 c = vec3(uv, float(uLayer));
   float z = uVsm ? texture(uVsmTex, c).r : texture(uDepthTex, c).r;
+  if (uVsm && uEvsmPos > 0.0) z = (log(max(z, 1e-30)) / uEvsmPos + 1.0) * 0.5;
   if (uVsm && z > 0.9999) z = 1.0;
   // Texels no caster was rendered into (cleared to 1) are dark blue.
   outColor = vec4(z >= 1.0 ? vec3(0.03, 0.04, 0.09) : vec3(1.0 - z), 1.0);
@@ -816,6 +991,23 @@ export const shadowDepthFS = /* glsl */ `#version 300 es
 precision highp float;
 void main() {}`;
 
+// Moments written by the VSM / EVSM passes for linear light depth z (also the foliage pass).
+// VSM: (z, z^2 + derivative term, -, -). EVSM: the same for the warped depths
+// exp(c+ z') and -exp(-c- z'), z' = 2z - 1 in [-1, 1]. Call before any discard (derivatives).
+const MOMENTS = /* glsl */ `
+uniform bool uEvsm;
+uniform vec2 uEvsmExp;
+vec2 momentPair(float x) {
+  float dx = dFdx(x), dy = dFdy(x);
+  return vec2(x, x * x + 0.25 * (dx * dx + dy * dy));
+}
+vec4 shadowMoments(float z) {
+  if (!uEvsm) return vec4(momentPair(z), 0.0, 1.0);
+  float w = 2.0 * z - 1.0;
+  return vec4(momentPair(exp(uEvsmExp.x * w)), momentPair(-exp(-uEvsmExp.y * w)));
+}
+`;
+
 // VSM pass: the two moments of the linear depth along the light. The derivative term
 // adds the depth variance within the pixel's footprint (Lauritzen), which removes most
 // acne on surfaces slanted to the light.
@@ -823,10 +1015,9 @@ export const vsmDepthFS = /* glsl */ `#version 300 es
 precision highp float;
 in float vLightDepth;
 out vec4 outColor;
+${MOMENTS}
 void main() {
-  float z = vLightDepth;
-  float dx = dFdx(z), dy = dFdy(z);
-  outColor = vec4(z, z * z + 0.25 * (dx * dx + dy * dy), 0.0, 1.0);
+  outColor = shadowMoments(vLightDepth);
 }`;
 
 // One axis of a separable Gaussian blur over the moments (skyVS covers the viewport).
@@ -842,15 +1033,15 @@ out vec4 outColor;
 void main() {
   vec2 uv = vNdc * 0.5 + 0.5;
   float sigma = max(float(uRadius) * 0.5, 0.5);
-  vec2 sum = vec2(0.0);
+  vec4 sum = vec4(0.0);
   float wsum = 0.0;
   for (int i = -16; i <= 16; i++) {
     if (abs(i) > uRadius) continue;
     float w = exp(-float(i * i) / (2.0 * sigma * sigma));
-    sum += w * texture(uSrc, vec3(uv + float(i) * uStep, float(uLayer))).rg;
+    sum += w * texture(uSrc, vec3(uv + float(i) * uStep, float(uLayer)));
     wsum += w;
   }
-  outColor = vec4(sum / wsum, 0.0, 1.0);
+  outColor = sum / wsum;
 }`;
 
 // ------------------------------------------------------------------ tree foliage
@@ -933,8 +1124,9 @@ in float vLightDepth;
 uniform highp sampler2D uLeafTex;
 uniform float uAlphaCut;
 out vec4 outColor;
+${MOMENTS}
 void main() {
-  float z = vLightDepth, dx = dFdx(z), dy = dFdy(z);   // derivatives before the discard
+  vec4 m = shadowMoments(vLightDepth);   // derivatives before the discard
   if (texture(uLeafTex, vUv).a < uAlphaCut) discard;
-  outColor = vec4(z, z * z + 0.25 * (dx * dx + dy * dy), 0.0, 1.0);
+  outColor = m;
 }`;

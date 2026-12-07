@@ -16,6 +16,11 @@ convention) and weighted by N.L. Changing shininess then trades highlight size
 for brightness instead of just shrinking it; use a smaller ks (~0.04-0.2).
 Split compare can put any two models side by side.
 
+Defaults: the GGX shading model (`?shadingModel=blinn` for the old default), the Gold
+material preset on the model, ambient from the sky's irradiance cubemap (`?irrOn=false`
+for the flat ka × ambient color), and shadow-mapped PCF shadows with contact hardening
+(PCSS; `?pcssOn=false` for plain PCF, `?shadows=false` for none).
+
 Light: a single directional light (like the sun), set by azimuth and elevation, with
 color and intensity. L is the same everywhere and there is no distance falloff. The
 marker dot only shows which direction the light comes from. The CIE sky's sun follows it.
@@ -86,6 +91,19 @@ kept. Both are lit with the prop material, cast and receive shadows with both te
 while they spin, and the shadow map is re-rendered), follow "Spread", and are repeated by
 tiling like everything else.
 
+VSM bleed planes (VSM bleed planes → "Show two stacked planes", off by default, `?bleedOn=true`):
+two thin square slabs over the ground at "Azimuth"/"Distance" (`bleedAz`, `bleedDist`), a small
+one just above it ("Lower height/size", `bleedLowH`, `bleedLowSize`, turned by "Lower yaw") and a
+big one high above it ("Upper height/size", `bleedHighH`, `bleedHighSize`). This is the textbook
+VSM light-bleeding case: on the ground inside the big slab's shadow, along the small slab's
+shadow edge, the blur kernel mixes two very different occluder depths, the variance is huge and
+Chebyshev's bound lets light through, so a lit outline of the small slab appears where the
+ground should be fully dark. A larger gap between the slabs and a lower small slab make it
+stronger; "Bleed reduction" and a smaller "VSM blur" hide it, and switching "Filtering" to
+EVSM removes most of it. "Set up VSM bleed view" turns the
+planes and shadow-mapped VSM on and "Bleed reduction" off. Both slabs use the prop material,
+cast and receive shadows with both techniques, and are tiled like everything else.
+
 Tiling (Tiling → "Tile objects", off by default, `?tileOn=true&tilesX=4&tilesY=3`): the
 scene objects (model, props and, if shown, the tree) are repeated on a grid on the ground,
 "Tiles X" along world X and "Tiles Y" along the ground's other axis (world Z, since Y is up),
@@ -117,7 +135,7 @@ ground, rendered with stencil-buffer planar reflection:
 Seen from behind, only the frame/back panel is drawn. Position, facing, size, lift, tint,
 reflectivity and frame are tweakable in the Mirror section.
 
-Shadows (own panel section, off by default, `?shadows=true`) are cast by the model and
+Shadows (own panel section, on by default, `?shadows=false` to turn off) are cast by the model and
 the props, with two techniques (`shadowTech`):
 
 Shadow map (`?shadowTech=map`, the default technique): one DEPTH_COMPONENT24 map rendered
@@ -215,16 +233,52 @@ and the filtering (`shadowFilter`):
 - `nearest`: one compare lookup through a NEAREST sampler, hard and blocky texel edges;
 - `bilinear`: the same lookup through a LINEAR compare sampler: the hardware compares
   the 4 nearest texels and blends the results (2x2 PCF), smoothing the stairs;
-- `pcf` (default): a (2r+1)² kernel of those bilinear lookups, PCF radius and width
-  (world units) tweakable;
+- `pcf` (default): a kernel of those bilinear lookups, "PCF width" (world units) tweakable,
+  sampled per "PCF sampling" (`pcfMode`):
+  - `grid`: a regular (2r+1)² grid ("PCF radius"), all taps weighted equally;
+  - `gauss`: the same grid, taps weighted by a Gaussian of the distance from the center
+    ("Gaussian sigma", `pcfSigma`, as a fraction of the kernel radius): smoother falloff;
+  - `poisson`: a fixed 16-point Poisson disk ("Disk taps", `pcfTaps`, uses the first n):
+    no grid-aligned stair steps, but the same pattern everywhere still bands;
+  - `rotated` (default): the Poisson disk turned by a random angle per pixel (interleaved gradient
+    noise; per vertex in per-vertex mode, hashed from the world position): banding becomes
+    noise, which reads as softer with fewer taps;
+  - `uniform`: n taps ("Disk taps") spread evenly over the disk by a Vogel spiral
+    (radius sqrt((k + 0.5) / n), golden-angle steps: equal area per tap for any n), rotated
+    by a white-noise angle per pixel (an integer hash of the pixel, PCG3D): neighbouring
+    pixels are uncorrelated, so the noise is coarser and clumpier than `rotated`'s
+    interleaved gradient noise;
+  - `dither4`: "4×4/4" (GPU Gems ch. 11): 4 taps of a 4×4 grid spanning ±"PCF width",
+    the subset chosen by the pixel's place in its 2×2 block, so every block covers all 16
+    taps: close to a 4×4 kernel at a quarter of the cost, with a fine dither pattern;
+  - "Contact hardening (PCSS)" (`pcssOn`, on by default): percentage-closer soft shadows
+    (Fernando 2005) on top of any sampling above. A blocker search reads raw depths (the
+    non-comparing sampler) on a rotated Poisson disk of "Blocker search" radius (`pcssSearch`,
+    world units, "Search taps" samples) and averages the occluders' depth, turned back into
+    linear depth along the light through the inverse shadow matrix (so it works with the
+    PSM / LiSPSM warps and cascades). The PCF radius then becomes gap × tan("Light size °",
+    the light's angular radius, `pcssLightSize`; the real sun is ~0.27°), clamped between
+    "PCF width" (at contact) and the search radius. Shadows are sharp where an object meets
+    the ground and widen with distance from it: a prop's contact edge stays hard, the flying
+    objects' shadows blur as "Height" rises. No blocker found = fully lit, so a penumbra wider
+    than the search radius is cut off.
 - `vsm`: variance shadow map (Donnelly & Lauritzen). Casters are rendered into a float
   RG texture as moments (z, z² + derivative term) of the linear depth along the light (not
   the map's depth, which the warps make non-linear), blurred with a separable Gaussian
   ("VSM blur", texels per side), then read with plain linear filtering. Chebyshev's
   inequality gives p = var / (var + (t - mu)²) as an upper bound on the lit fraction;
   "Min variance" clamps var (acne) and "Bleed reduction" remaps p to cut light bleeding
-  where shadows overlap. Needs EXT_color_buffer_float (RG32F if float textures are
-  filterable, else RG16F); without it this falls back to PCF.
+  where shadows overlap. Needs EXT_color_buffer_float (RGBA32F if float textures are
+  filterable, else RGBA16F); without it this falls back to PCF.
+- `evsm`: exponential variance shadow map (Lauritzen & McCool 2008). The same pipeline,
+  but the moments are of exponentially warped depth: exp(c+ z') and -exp(-c- z') with
+  z' = 2z - 1 (all four channels, blurred together). The warp stretches depth differences,
+  so a distant occluder's spread barely reaches a receiver: Chebyshev's bound is evaluated
+  for both warps and the smaller one is used, which removes most light bleeding without
+  shrinking penumbrae. "EVSM exponent +/−" (`evsmPos` 40, `evsmNeg` 5) set the warps:
+  larger = less bleeding but more precision trouble. They are clamped so exp(2c) fits
+  the format (42 for 32-bit floats, 5.5 for half floats, where EVSM is much weaker).
+  "VSM blur", "Min variance" (scaled by the warp's slope) and "Bleed reduction" apply too.
 The shadow only removes the light's
 diffuse and specular terms, works in every evaluation mode (per-vertex: one lookup per
 vertex) and also shadows the mirror's reflection. "Show shadow map" overlays the map in
@@ -278,7 +332,7 @@ both averaged over ~0.5 s, plus a graph of the last 80 frame times (green ≤ 60
 ≤ 30 fps, red slower; the dashed line is 16.7 ms). It measures the interval between
 animation frames, so it is capped by the display's refresh rate.
 
-Free camera (Scene → "Free camera (WASD)", off by default, `?freeCam=true`): FPS-like fly
+Free camera (Scene → "Free camera (WASD)", on by default, `?freeCam=false` for the orbit camera): FPS-like fly
 camera. W/S forward/back along the view direction, A/D strafe, Q/E down/up, Shift ×3, drag
 to look around (shift/right-drag still moves the light), wheel dollies along the view;
 "Move speed" in units per second. It shares yaw/pitch with the orbit camera and starts
